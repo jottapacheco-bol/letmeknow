@@ -41,9 +41,25 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
+        <!-- The LetMeKnow icon: only starts it (bubbles and connection), no screen opens. -->
+        <activity
+            android:name=".Start"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Its own icon, «Ajustes LetMeKnow»: permissions, voice, test. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:label="Ajustes LetMeKnow"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

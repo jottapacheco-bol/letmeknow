@@ -13,6 +13,15 @@ import android.service.notification.NotificationListenerService
  * radio LetMeKnow asks for that once ("Pausar el video"); it reads none of them, this service is empty.
  */
 class MediaWatch : NotificationListenerService() {
+    /**
+     * Android brings this service back by itself (after the radio wakes from its deep sleep too, where nothing else
+     * reaches LetMeKnow): the bubbles and the connection to the phone start with it.
+     */
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        runCatching { RadioService.start(this) }
+    }
+
     companion object {
         /** The video apps paused when the window opened, to play them again when it closes. */
         private val paused = ArrayList<MediaController>()
