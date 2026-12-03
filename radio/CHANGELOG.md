@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.14
+
+- El ícono «LetMeKnow» solo arranca las burbujas y la conexión con el teléfono, sin abrir ninguna pantalla (dice un momento si ya está conectado o buscando el teléfono). Los ajustes tienen su propio ícono, «Ajustes LetMeKnow».
+- Si está dado el permiso «Pausar el video al abrir un mensaje», cuando Android vuelve a encender ese servicio (por ejemplo, al despertar el radio) arranca también todo LetMeKnow.
+
 ## 1.0.13
 
 - Con la ventana abierta, al leer en voz alta ya no se repite de quién es cada mensaje. En una conversación con una sola persona no se dice el nombre. En un grupo se dice solo cuando cambia la persona: varios seguidos de la misma, una sola vez.
