@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.15
+
+- El nombre de quien escribe (y la hora) sobre cada mensaje es más grande, y A− y A+ lo agrandan o achican igual que los mensajes, los mismos puntos. El nombre de arriba de la ventana también sigue a A− y A+.
+
 ## 1.0.14
 
 - El ícono «LetMeKnow» solo arranca las burbujas y la conexión con el teléfono, sin abrir ninguna pantalla (dice un momento si ya está conectado o buscando el teléfono). Los ajustes tienen su propio ícono, «Ajustes LetMeKnow».

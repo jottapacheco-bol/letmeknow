@@ -918,6 +918,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         keptMsgs = msgs
         shownMsgs.clear()
         val scale = Settings.textScale(context)
+        // A− and A+ add the same points to the names as to the messages, so they keep their size next to them.
+        val grow = nameGrowth()
         msgs.forEachIndexed { i, m ->
             val newest = i == msgs.lastIndex
             val card = LinearLayout(context).apply {
@@ -926,9 +928,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 setPadding(look.px(20), look.px(12), look.px(20), look.px(14))
             }
             val top = row(Gravity.CENTER_VERTICAL)
-            top.addView(text(m.sender.ifBlank { n.title.ifBlank { n.app } }, 16f, look.soft, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END },
+            top.addView(text(m.sender.ifBlank { n.title.ifBlank { n.app } }, 20f + grow, look.soft, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (m.time > 0) top.addView(text(clockOf(m.time), 16f, look.soft, bold = true))
+            if (m.time > 0) top.addView(text(clockOf(m.time), 20f + grow, look.soft, bold = true))
             card.addView(top)
             val audioHere = newest && n.audio != null && m.audio != null
             val voiceHere = newest && n.voice && m.voice
@@ -1059,6 +1061,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         return listOf(Msg(l?.sender.orEmpty(), l?.text ?: n.text, n.newest, n.media, n.video, n.length, n.audio, n.voice))
     }
 
+    /** The points A+ added to the earlier messages (25 at normal size): the names grow by the same, not by a share. */
+    private fun nameGrowth(): Float = 25f * (Settings.textScale(context) - 1f)
+
     private fun clockOf(time: Long): String =
         java.text.SimpleDateFormat("h:mm a", java.util.Locale("es", "CR")).format(java.util.Date(time))
 
@@ -1140,7 +1145,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val h = row(Gravity.CENTER_VERTICAL)
         h.addView(avatar(n, 68), LinearLayout.LayoutParams(look.px(68), look.px(68)))
         val names = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        names.addView(text(n.title.ifBlank { n.app }, 28f, look.ink, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false })
+        names.addView(text(n.title.ifBlank { n.app }, if (full) 28f + nameGrowth() else 28f, look.ink, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false })
         val unread = Inbox.count(n.key)
         val sub = android.text.SpannableStringBuilder("${appLine(n)} · ${ago(n.time)}")
         if (full && unread > 1) {
