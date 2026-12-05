@@ -918,19 +918,26 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         keptMsgs = msgs
         shownMsgs.clear()
         val scale = Settings.textScale(context)
-        // A− and A+ add the same points to the names as to the messages, so they keep their size next to them.
-        val grow = nameGrowth()
         msgs.forEachIndexed { i, m ->
             val newest = i == msgs.lastIndex
+            val fit = when {
+                m.text.length > 400 -> 0.72f
+                m.text.length > 220 -> 0.85f
+                else -> 1f
+            }
+            // The newest big; a long one shrinks a little by itself, never below what can be read from the seat.
+            val size = if (newest) (42f * scale * fit).coerceAtLeast(30f) else 25f * scale
+            // Who wrote it, a little smaller than its own message: it grows and shrinks with it (A+ and A−).
+            val nameSize = size * 0.8f
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 background = look.round(look.chip, 22, stroke = true)
                 setPadding(look.px(20), look.px(12), look.px(20), look.px(14))
             }
             val top = row(Gravity.CENTER_VERTICAL)
-            top.addView(text(m.sender.ifBlank { n.title.ifBlank { n.app } }, 20f + grow, look.soft, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END },
+            top.addView(text(m.sender.ifBlank { n.title.ifBlank { n.app } }, nameSize, look.soft, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (m.time > 0) top.addView(text(clockOf(m.time), 20f + grow, look.soft, bold = true))
+            if (m.time > 0) top.addView(text(clockOf(m.time), nameSize, look.soft, bold = true))
             card.addView(top)
             val audioHere = newest && n.audio != null && m.audio != null
             val voiceHere = newest && n.voice && m.voice
@@ -939,14 +946,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             } else if (voiceHere) {
                 card.addView(voiceRow(n), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(8) })
             } else {
-                // The newest big; a long one shrinks a little by itself, never below what can be read from the seat.
-                val fit = when {
-                    m.text.length > 400 -> 0.72f
-                    m.text.length > 220 -> 0.85f
-                    else -> 1f
-                }
-                val words = if (newest) text(m.text, (42f * scale * fit).coerceAtLeast(30f), look.ink, bold = true).apply { setLineSpacing(0f, 1.12f) }
-                    else text(m.text, 25f * scale, look.ink)
+                val words = if (newest) text(m.text, size, look.ink, bold = true).apply { setLineSpacing(0f, 1.12f) }
+                    else text(m.text, size, look.ink)
                 val media = m.media
                 if (media != null) {
                     val side = if (newest) minOf(look.px(300), (room * 0.48f).toInt()) else look.px(170)

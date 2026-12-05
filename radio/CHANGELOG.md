@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.16
+
+- El nombre (y la hora) de cada mensaje mide el 80% de su propio mensaje: en el más nuevo, que es el grande, ahora también es grande. Sube y baja con A+ y A−.
+
 ## 1.0.15
 
 - El nombre de quien escribe (y la hora) sobre cada mensaje es más grande, y A− y A+ lo agrandan o achican igual que los mensajes, los mismos puntos. El nombre de arriba de la ventana también sigue a A− y A+.
