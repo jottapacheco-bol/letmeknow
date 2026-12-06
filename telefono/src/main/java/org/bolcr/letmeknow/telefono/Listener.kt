@@ -171,7 +171,13 @@ class Listener : NotificationListenerService() {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
         if (sbn.isOngoing) return null
         val ex = n.extras
-        val all = rawMessages(ex)
+        // What the person wrote (answered from the radio or the phone) also shows in the notification: it is not
+        // news, so it doesn't go to the radio. Android marks those with no sender, or with the person's own name.
+        val me = mine(ex)
+        val every = rawMessages(ex)
+        val all = every.filter { !fromMe(it, me) }
+        // Only their own message changed: nothing new to tell.
+        if (every.isNotEmpty() && all.isEmpty()) return null
         // Every message the notification still has (WhatsApp keeps the unread ones), so the radio can show them all.
         val lines = all.takeLast(40)
             .map { Line(it.senderPerson?.name?.toString().orEmpty(), it.text?.toString().orEmpty(), it.timestamp) }
@@ -206,6 +212,21 @@ class Listener : NotificationListenerService() {
             // WhatsApp's title changes with the number of messages; its chat's shortcut (or tag) does not.
             chat = n.shortcutId?.takeIf { it.isNotBlank() } ?: sbn.tag?.takeIf { it.isNotBlank() } ?: "",
         )
+    }
+
+    /** The person's own name in this notification ("Tú", "You", their name), when the app says it. */
+    private fun mine(ex: Bundle): String? {
+        if (Build.VERSION.SDK_INT >= 28) {
+            @Suppress("DEPRECATION")
+            (ex.getParcelable<android.app.Person>(Notification.EXTRA_MESSAGING_PERSON))?.name?.toString()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return ex.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME)?.toString()?.takeIf { it.isNotBlank() }
+    }
+
+    private fun fromMe(m: Notification.MessagingStyle.Message, me: String?): Boolean {
+        val who = m.senderPerson?.name?.toString()
+        if (who.isNullOrBlank()) return m.senderPerson == null
+        return me != null && who == me
     }
 
     /** The messages of a chat, when the app uses Android's messaging style (WhatsApp, Messages, Telegram). */
