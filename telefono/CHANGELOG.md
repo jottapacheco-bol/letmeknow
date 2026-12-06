@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.8
+
+- Los mensajes que usted mismo manda (desde el radio o el teléfono) ya no llegan al radio como si fueran nuevos.
+
 ## 1.0.7
 
 - LetMeKnow se queda despierto en el teléfono (con una notificación pequeña y callada, «Listo para el radio del carro»). Antes Android lo congelaba cuando el teléfono pasaba un rato sin uso, y al encender el carro el radio no lo encontraba hasta que llegaba un mensaje nuevo o se abría la app.
