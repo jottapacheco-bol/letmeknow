@@ -103,8 +103,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val FOLD_MS = 5_000L
         /** Several messages of one person in a row (41 photos): said once, this long after the last one came. */
         const val SETTLE_MS = 1_200L
-        /** Between one bubble and the next when they move one after the other. */
-        const val STAGGER_MS = 80L
+        /** Between one bubble and the next when they follow the one moved, like a wave. */
+        const val STAGGER_MS = 300L
     }
 
     private fun changed(arrived: Notice?) {
@@ -233,18 +233,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         // One message only: no number, it isn't needed.
         if (Inbox.count(n.key) < 2) { badge.visibility = View.GONE; mini.visibility = View.GONE }
         if (unfolded[n.key] == null) fold(row, animated = false)
-        drag(row, onThrow = { ignore(n) }, onHold = { openMute(n) }) {
+        drag(row, onHold = { openMute(n) }) {
             // Folded: the first touch shows the name again; the next one opens the message.
             if (unfolded[n.key] == null) { unfold(n.key, row); foldLater(n.key, row) } else openPanel(n.key)
         }
         return row
-    }
-
-    /** Dropped on the ✕: its messages up to now don't come back to the radio (nothing changes on the phone). */
-    private fun ignore(n: Notice) {
-        Settings.ignore(context, n)
-        // After the touch ends: taking away the bubble being touched, inside its own touch, crashed the app.
-        main.post { Inbox.remove(n.key) }
     }
 
     /** Conversations showing their name now (just arrived, or touched once); the others are just the ball. */
@@ -336,23 +329,20 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /**
-     * Touching opens. Dragging moves only the touched bubble (a picture of it, [Flyer]), anywhere on the screen; the
-     * others wait where they are. Holding still fills an orange ring around the photo and opens [onHold] by itself.
-     * While dragging, a half moon with a ✕ rises at the bottom centre (like the bubbles of Messenger): letting go over
-     * it ignores this conversation ([onThrow]) and the ones below close the gap ([closeGap]). Let go anywhere else,
-     * the others come to it one after the other ([land]).
+     * Touching opens. Dragging moves the touched bubble with the finger, and the others follow it as a wave: the ones
+     * next to it [STAGGER_MS] later, the next ones twice that, and so on, above and below ([Wave]). Holding still
+     * fills an orange ring around the photo and opens [onHold] by itself. Ignoring is done from the window.
      */
     @SuppressLint("ClickableViewAccessibility")
-    private fun drag(v: View, onThrow: (() -> Unit)? = null, onHold: (() -> Unit)? = null, onTap: () -> Unit) {
+    private fun drag(v: View, onHold: (() -> Unit)? = null, onTap: () -> Unit) {
         val slop = ViewConfiguration.get(context).scaledTouchSlop
         var downY = 0f
         var downX = 0f
-        // 0 nothing yet, 1 moving the bubble, 4 the hold already opened its window.
+        // 0 nothing yet, 1 moving the bubbles, 4 the hold already opened its window.
         var gesture = 0
         val ring = if (onHold != null) HoldRing(look.px(10) + look.px(32), look.px(42).toFloat(), look.px(5).toFloat()).also { v.foreground = it } else null
         var filling: ValueAnimator? = null
-        var bin: Bin? = null
-        var flyer: Flyer? = null
+        var wave: Wave? = null
         var fromLeft = 0
         var fromTop = 0
         fun stopFilling() {
@@ -395,43 +385,21 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        // Its picture goes with the finger; its own place stays, empty, so nothing else moves.
-                        flyer = Flyer(view).also { fromLeft = it.left; fromTop = it.top }
-                        view.alpha = 0f
-                        if (onThrow != null) bin = Bin()
+                        wave = startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top }
                     }
                     if (gesture == 1) {
                         val dm = context.resources.displayMetrics
-                        val f = flyer
-                        f?.moveTo((fromLeft + dx).toInt().coerceIn(0, (dm.widthPixels - view.width).coerceAtLeast(0)),
-                            (fromTop + dy).toInt().coerceIn(0, (dm.heightPixels - view.height).coerceAtLeast(0)))
-                        bin?.let { b ->
-                            val was = b.near
-                            b.follow(e.rawX, e.rawY)
-                            if (b.near != was && f != null) {
-                                if (b.near) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                f.view.animate().scaleX(if (b.near) 0.8f else 1f).scaleY(if (b.near) 0.8f else 1f).alpha(if (b.near) 0.7f else 1f).setDuration(140).start()
-                            }
-                        }
+                        wave?.moveTo((fromLeft + dx).toInt().coerceIn(0, (dm.widthPixels - view.width).coerceAtLeast(0)),
+                            (fromTop + dy).toInt().coerceIn(0, (dm.heightPixels - view.height).coerceAtLeast(0)), e.rawX)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     stopFilling()
-                    val b = bin
-                    bin = null
-                    val f = flyer
-                    flyer = null
-                    val dropped = b?.near == true && e.actionMasked == MotionEvent.ACTION_UP && gesture == 1
-                    b?.hide(swallow = dropped)
-                    if (dropped && f != null) {
-                        // Ignored: only this one goes into the ✕; the ones below come up to fill its place.
-                        f.view.animate().scaleX(0f).scaleY(0f).alpha(0f).setDuration(180).withEndAction { f.remove() }.start()
-                        closeGap(view) { onThrow?.invoke() }
-                        return@setOnTouchListener true
-                    }
                     view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                    val w = wave
+                    wave = null
                     when (gesture) {
-                        1 -> if (f != null) land(view, f, e.rawX) else view.alpha = 1f
+                        1 -> w?.letGo(e.rawX)
                         0 -> if (e.actionMasked == MotionEvent.ACTION_UP) onTap()
                     }
                 }
@@ -514,136 +482,125 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         fun remove() { runCatching { wm.removeView(view) } }
     }
 
-    /** [v] was ignored: the bubbles below it come up to its place, one after the other, then [done]. */
-    private fun closeGap(v: View, done: () -> Unit) {
-        val root = v.parent as? ViewGroup
-        val at = root?.indexOfChild(v) ?: -1
-        if (root == null || at < 0 || at == root.childCount - 1) { done(); return }
-        val shift = (root.getChildAt(at + 1).top - v.top).toFloat()
-        val moving = root.childCount - at - 1
-        for (k in at + 1 until root.childCount) {
-            root.getChildAt(k).animate().translationY(-shift).setStartDelay((k - at - 1) * STAGGER_MS)
-                .setDuration(320).setInterpolator(OvershootInterpolator(1.1f)).start()
-        }
-        main.postDelayed(done, (moving - 1) * STAGGER_MS + 340)
-    }
-
     /**
-     * [v] was let go where its picture [ghost] is: the group moves there, in the same order (the ones that were above
-     * it stay above). If they don't all fit there, the moved one first slides just enough; then the others fly to
-     * their places one after the other, the nearest first, each with a little bounce.
+     * All the bubbles moving together: the touched one ([lead]) with the finger, each of the others where the touched
+     * one was [STAGGER_MS] times its distance in the line ago, so the movement goes out from it like a wave, up and
+     * down. Their pictures move ([Flyer]); the real ones wait hidden and come back at the new place.
      */
-    private fun land(v: View, ghost: Flyer, rawX: Float) {
-        val root = bubbles
-        val params = bubblesParams
-        if (root == null || params == null || v.parent !== root) { ghost.remove(); v.alpha = 1f; return }
-        flying = true
-        val dm = context.resources.displayMetrics
-        val width = dm.widthPixels
-        val left = rawX < width / 2
-        val wasLeft = params.gravity and Gravity.END != Gravity.END
-        val pad = root.paddingLeft
-        val rootAt = IntArray(2)
-        root.getLocationOnScreen(rootAt)
-        val insetY = rootAt[1] - params.y
-        val insetX = if (wasLeft) rootAt[0] - params.x else inset.x
-        // Where the screen's right edge is for a window measured from the right.
-        val right = if (wasLeft) width + inset.x else rootAt[0] + root.width + params.x
-        // The window's top on screen, so the moved one stays where it was let go, unless the others don't fit.
-        val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
-        val winTop = (ghost.top - v.top).coerceIn(insetY, lowest)
-        val room = (width - root.width).coerceAtLeast(0)
-        val x = (if (left) ghost.left - pad - insetX else right - pad - (ghost.left + v.width)).coerceIn(0, room)
-        fun leftOf(c: View) = if (left) insetX + x + pad else right - x - pad - c.width
-        val rows = (0 until root.childCount).map { root.getChildAt(it) }
-        val at = rows.indexOf(v)
-        val targets = rows.map { leftOf(it) to winTop + it.top }
-        ghost.glide(targets[at].first, targets[at].second, 0, 220, DecelerateInterpolator(1.4f)) {
-            // The real ones hide while their pictures fly; the window waits for them at its new place.
-            val others = rows.indices.filter { it != at }.map { it to Flyer(rows[it]) }
-            root.alpha = 0f
-            v.alpha = 1f
-            params.y = winTop - insetY
-            params.x = x
-            Settings.setBubblesY(context, params.y)
-            Settings.setBubblesX(context, params.x)
-            if (left != wasLeft) {
-                Settings.setBubblesLeft(context, left)
-                params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
-            }
-            runCatching { wm.updateViewLayout(root, params) }
-            if (left != wasLeft) refreshBubbles(null)
-            val all = others.map { it.second } + ghost
-            val finish: () -> Unit = {
-                root.alpha = 1f
-                flying = false
-                main.post { all.forEach { it.remove() } }
-            }
-            if (others.isEmpty()) { finish(); return@glide }
-            val order = others.sortedBy { abs(it.first - at) }
-            order.forEachIndexed { rank, (i, f) ->
-                f.glide(targets[i].first, targets[i].second, rank * STAGGER_MS, 420, OvershootInterpolator(1.2f),
-                    if (rank == order.lastIndex) finish else null)
-            }
+    private inner class Wave(private val v: View, private val root: ViewGroup) {
+        private val rows = (0 until root.childCount).map { root.getChildAt(it) }
+        private val at = rows.indexOf(v)
+        private val flyers = rows.map { Flyer(it) }
+        val lead: Flyer get() = flyers[at]
+        /** Where the touched one was, and when. */
+        private val trail = ArrayList<Triple<Long, Int, Int>>()
+        private var left = !(bubblesParams?.let { it.gravity and Gravity.END == Gravity.END } ?: true)
+        private var endsAt = Long.MAX_VALUE
+        private var done: (() -> Unit)? = null
+        private val ticker = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1000; repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { step() }
         }
-    }
-
-    /**
-     * The half moon with the ✕ at the bottom centre while a bubble is dragged: in its own window that can't be
-     * touched. Near it, it turns red and grows; that is where letting go ignores the conversation.
-     */
-    private inner class Bin {
-        private val w = look.px(260)
-        private val h = look.px(130)
-        private val moon = FrameLayout(context).apply {
-            background = moonShape(false)
-            addView(icon(R.drawable.ic_close, android.graphics.Color.WHITE, 40, null), FrameLayout.LayoutParams(look.px(40), look.px(40), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply {
-                topMargin = look.px(30)
-            })
-            pivotX = w / 2f
-            pivotY = h.toFloat()
-            translationY = h.toFloat()
-        }
-        private val params = WindowManager.LayoutParams(
-            w, h,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
-        var near = false
-            private set
 
         init {
-            runCatching { wm.addView(moon, params) }
-            moon.animate().translationY(0f).setDuration(260).setInterpolator(OvershootInterpolator(1.2f)).start()
+            flying = true
+            root.alpha = 0f
+            trail += Triple(now(), lead.left, lead.top)
+            ticker.start()
         }
 
-        private fun moonShape(red: Boolean) = android.graphics.drawable.GradientDrawable().apply {
-            setColor(if (red) android.graphics.Color.argb(225, 232, 72, 85) else android.graphics.Color.argb(215, 20, 24, 30))
-            setStroke(look.px(2), if (red) android.graphics.Color.rgb(255, 107, 118) else android.graphics.Color.argb(90, 255, 255, 255))
-            val r = w / 2f
-            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        private fun now() = android.os.SystemClock.uptimeMillis()
+
+        /** Where [c]'s left edge goes when the touched one is at [x]: lined up on the side of the screen it is on. */
+        private fun xOf(c: View, x: Int) = if (left) x else x + v.width - c.width
+
+        fun moveTo(x: Int, y: Int, fingerX: Float) {
+            left = fingerX < context.resources.displayMetrics.widthPixels / 2
+            lead.moveTo(x, y)
+            trail += Triple(now(), x, y)
+            if (trail.size > 400) trail.subList(0, 200).clear()
         }
 
-        /** Where the finger is: near the ✕ it turns red and grows. */
-        fun follow(x: Float, y: Float) {
+        private fun step() {
+            val t = now()
+            for ((i, f) in flyers.withIndex()) {
+                if (i == at) continue
+                val back = t - abs(i - at) * STAGGER_MS
+                val p = trail.lastOrNull { it.first <= back } ?: trail.first()
+                f.moveTo(xOf(rows[i], p.second), p.third + rows[i].top - v.top)
+            }
+            if (t >= endsAt) finish()
+        }
+
+        /** Let go: they settle where the touched one is, a little higher or lower if they don't all fit there. */
+        fun letGo(fingerX: Float) {
+            val params = bubblesParams ?: return finish()
             val dm = context.resources.displayMetrics
-            val cx = dm.widthPixels / 2f
-            val cy = dm.heightPixels - h * 0.5f
-            val now = abs(x - cx) < w * 0.75f && y > cy - h * 1.3f
-            if (now == near) return
-            near = now
-            moon.background = moonShape(now)
-            moon.animate().scaleX(if (now) 1.22f else 1f).scaleY(if (now) 1.22f else 1f).setDuration(160).setInterpolator(OvershootInterpolator(2f)).start()
+            val width = dm.widthPixels
+            left = fingerX < width / 2
+            val wasLeft = params.gravity and Gravity.END != Gravity.END
+            val pad = root.paddingLeft
+            val rootAt = IntArray(2)
+            root.getLocationOnScreen(rootAt)
+            val insetY = rootAt[1] - params.y
+            val insetX = if (wasLeft) rootAt[0] - params.x else inset.x
+            val right = if (wasLeft) width + inset.x else rootAt[0] + root.width + params.x
+            val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
+            val winTop = (lead.top - v.top).coerceIn(insetY, lowest)
+            val room = (width - root.width).coerceAtLeast(0)
+            val x = (if (left) lead.left - pad - insetX else right - pad - (lead.left + v.width)).coerceIn(0, room)
+            val leadX = if (left) insetX + x + pad else right - x - pad - v.width
+            val leadY = winTop + v.top
+            // The touched one slides to its place (only if they didn't fit); the others keep following it.
+            val fx = lead.left
+            val fy = lead.top
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = if (fx == leadX && fy == leadY) 1 else 220
+                interpolator = DecelerateInterpolator(1.4f)
+                addUpdateListener {
+                    val k = it.animatedValue as Float
+                    val nx = (fx + (leadX - fx) * k).toInt()
+                    val ny = (fy + (leadY - fy) * k).toInt()
+                    lead.moveTo(nx, ny)
+                    trail += Triple(now(), nx, ny)
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) {
+                        val far = rows.indices.maxOf { abs(it - at) }
+                        endsAt = now() + far * STAGGER_MS + 40
+                    }
+                })
+                start()
+            }
+            done = {
+                params.y = winTop - insetY
+                params.x = x
+                Settings.setBubblesY(context, params.y)
+                Settings.setBubblesX(context, params.x)
+                if (left != wasLeft) {
+                    Settings.setBubblesLeft(context, left)
+                    params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
+                }
+                runCatching { wm.updateViewLayout(root, params) }
+                if (left != wasLeft) refreshBubbles(null)
+            }
         }
 
-        /** Goes back down; after ignoring one, a little beat first, as if it swallowed it. */
-        fun hide(swallow: Boolean) {
-            val down = { moon.animate().translationY(h.toFloat()).setDuration(220).setStartDelay(if (swallow) 200 else 0).withEndAction { runCatching { wm.removeView(moon) } }.start() }
-            if (swallow) moon.animate().scaleX(1.35f).scaleY(1.35f).setDuration(120).withEndAction { moon.animate().scaleX(1f).scaleY(1f).setDuration(120).start(); down() }.start()
-            else down()
+        private fun finish() {
+            ticker.cancel()
+            done?.invoke()
+            done = null
+            root.alpha = 1f
+            flying = false
+            main.post { flyers.forEach { it.remove() } }
         }
+    }
+
+    /** The wave for dragging [v], when it is one of the bubbles. */
+    private fun startWave(v: View): Wave? {
+        val root = bubbles ?: return null
+        if (v.parent !== root) return null
+        return Wave(v, root)
     }
 
     // ---------------------------------------------------------------- the panel

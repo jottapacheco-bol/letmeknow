@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.17
+
+- Al arrastrar una burbuja, las demás la siguen mientras se mueve, como una onda: las de al lado 0,3 segundos después, las siguientes 0,6, y así, hacia arriba y hacia abajo. Al soltarla se acomodan ahí (si no caben, se corren lo justo).
+- Ya no sale la X abajo al arrastrar: para ignorar una conversación se usa «Ignorar» en la ventana.
+
 ## 1.0.16
 
 - El nombre (y la hora) de cada mensaje mide el 80% de su propio mensaje: en el más nuevo, que es el grande, ahora también es grande. Sube y baja con A+ y A−.
