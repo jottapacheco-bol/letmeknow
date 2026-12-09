@@ -364,7 +364,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             ring?.progress = 0f
         }
         v.setOnTouchListener { view, e ->
-            if (bubblesParams == null || flying) return@setOnTouchListener false
+            // While the bubbles settle, a new touch waits; the touch that is moving them goes on (refusing its own
+            // moves left the bubbles stuck until the 6-second safety let go).
+            if (bubblesParams == null) return@setOnTouchListener false
+            if (flying && wave == null) return@setOnTouchListener false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY; gesture = 0
@@ -444,7 +447,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                        // Drawn by the graphics chip: only pictures move here, and redrawing the whole screen by hand
+                        // every frame is too slow for the radio.
+                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT,
                 ).apply { gravity = Gravity.TOP or Gravity.START })
             }

@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.20
+
+- Arrastrar ya no se pega: al empezar a mover, la app dejaba de escuchar ese mismo dedo, así que las burbujas se quedaban quietas hasta que a los 6 segundos se soltaban solas. Ahora siguen al dedo todo el rato.
+- La capa donde se mueven las burbujas la dibuja la parte gráfica del radio, más liviano.
+
 ## 1.0.19
 
 - Si la voz dice que está hablando pero el reproductor no avanza, se desecha y se abre uno nuevo (una vez); si tampoco suena, lee la voz del radio.
