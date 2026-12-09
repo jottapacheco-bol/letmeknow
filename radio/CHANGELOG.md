@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.19
+
+- Si la voz dice que está hablando pero el reproductor no avanza, se desecha y se abre uno nuevo (una vez); si tampoco suena, lee la voz del radio.
+- Si la voz del radio no empieza a sonar en 4 segundos (o no contesta), se cierra y se abre una nueva que lo vuelve a leer, sin avisos.
+
 ## 1.0.18
 
 - Arrastrar las burbujas ya no pega el radio: antes cada burbuja era una ventana aparte que se movía muchas veces por segundo; ahora se mueven dentro de una sola ventana, y el lugar de la tocada se guarda unas pocas veces por segundo para que las demás la sigan en onda.

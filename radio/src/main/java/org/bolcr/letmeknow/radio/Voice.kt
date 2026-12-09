@@ -46,23 +46,37 @@ class Speaker(context: Context) {
         onIdle()
     }
 
-    private val tts: TextToSpeech = TextToSpeech(app) { status ->
-        ready = status == TextToSpeech.SUCCESS
-        if (ready) {
-            tts.language = Locale("es", "CR")
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) { main.post { onSpeaking(true); onSound() } }
-                override fun onDone(id: String?) { main.post { ended() } }
-                @Deprecated("Deprecated in Java")
-                override fun onError(id: String?) { main.post { ended() } }
-            })
-            pending?.let { local(it) }
-            pending = null
-        } else {
-            // No voice of the radio either: the line must not wait forever.
-            pending = null
-            main.post { ended() }
+    /** The local reading that has not started sounding yet, and whether it was already tried with a new engine. */
+    private var waitingStart: String? = null
+    private var localRetried = false
+
+    private var tts: TextToSpeech = engine()
+
+    /** The radio's own voice. A new one replaces it when it stops answering (see [local]). */
+    private fun engine(): TextToSpeech {
+        lateinit var t: TextToSpeech
+        t = TextToSpeech(app) { status ->
+            main.post {
+                if (t !== tts) return@post
+                ready = status == TextToSpeech.SUCCESS
+                if (ready) {
+                    t.language = Locale("es", "CR")
+                    t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) { main.post { if (t === tts) { waitingStart = null; onSpeaking(true); onSound() } } }
+                        override fun onDone(id: String?) { main.post { if (t === tts) ended() } }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(id: String?) { main.post { if (t === tts) ended() } }
+                    })
+                    pending?.let { local(it) }
+                    pending = null
+                } else {
+                    // No voice of the radio either: the line must not wait forever.
+                    pending = null
+                    ended()
+                }
+            }
         }
+        return t
     }
 
     fun read(n: Notice) = say(words(n), if (Settings.female(app, n)) CloudVoice.FEMALE else CloudVoice.MALE)
@@ -76,7 +90,8 @@ class Speaker(context: Context) {
             val file = cloud.say(text, voice)
             main.post {
                 if (mine != turn) return@post
-                if (file != null && play(file)) return@post
+                if (file != null && play(file, mine, text)) return@post
+                localRetried = false
                 local(text)
             }
         }.apply { isDaemon = true }.start()
@@ -88,7 +103,7 @@ class Speaker(context: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    private fun play(file: java.io.File): Boolean {
+    private fun play(file: java.io.File, mine: Int, text: String, again: Boolean = false): Boolean {
         val p = MediaPlayer()
         return try {
             p.setAudioAttributes(voiceAttributes)
@@ -100,12 +115,26 @@ class Speaker(context: Context) {
             p.start()
             player = p
             onSound()
+            // A player that says it started but does not move is thrown away and a new one opened.
+            main.postDelayed({ if (mine == turn && player === p && stuck(p)) restart(p, file, mine, text, again) }, CHECK_MS)
             true
         } catch (e: Exception) {
             // Never left open: a radio has only so many players, and once they are used up it goes silent.
             p.release()
-            false
+            // Once more with a new player before giving up on Google's voice.
+            !again && play(file, mine, text, again = true)
         }
+    }
+
+    private fun stuck(p: MediaPlayer): Boolean = runCatching { !p.isPlaying || p.currentPosition <= 0 }.getOrDefault(true)
+
+    private fun restart(p: MediaPlayer, file: java.io.File, mine: Int, text: String, again: Boolean) {
+        player = null
+        runCatching { p.setOnCompletionListener(null); p.setOnErrorListener(null) }
+        runCatching { p.release() }
+        if (!again && play(file, mine, text, again = true)) return
+        localRetried = false
+        local(text)
     }
 
     private fun finished(p: MediaPlayer) {
@@ -116,7 +145,24 @@ class Speaker(context: Context) {
 
     private fun local(text: String) {
         if (!ready) { pending = text; return }
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "letmeknow") != TextToSpeech.SUCCESS) ended()
+        val mine = turn
+        waitingStart = text
+        val ok = runCatching { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "letmeknow") == TextToSpeech.SUCCESS }.getOrDefault(false)
+        if (!ok) { fresh(text); return }
+        // If it never starts sounding, the engine is thrown away and a new one reads it.
+        main.postDelayed({ if (mine == turn && waitingStart === text) fresh(text) }, START_MS)
+    }
+
+    /** The radio's voice did not answer: a new engine, once; if that one fails too, the line goes on. */
+    private fun fresh(text: String) {
+        waitingStart = null
+        if (localRetried) { ended(); return }
+        localRetried = true
+        runCatching { tts.stop() }
+        runCatching { tts.shutdown() }
+        ready = false
+        pending = text
+        tts = engine()
     }
 
     fun stop() {
@@ -125,14 +171,15 @@ class Speaker(context: Context) {
         player?.let { runCatching { it.stop() }; runCatching { it.release() } }
         player = null
         pending = null
-        if (ready) tts.stop()
+        waitingStart = null
+        if (ready) runCatching { tts.stop() }
         onSpeaking(false)
     }
 
-    val speaking: Boolean get() = active || player != null || (ready && tts.isSpeaking)
+    val speaking: Boolean get() = active || player != null || (ready && runCatching { tts.isSpeaking }.getOrDefault(false))
 
     /** The voice is heard now (not only being made). */
-    val sounding: Boolean get() = player != null || (ready && tts.isSpeaking)
+    val sounding: Boolean get() = player != null || (ready && runCatching { tts.isSpeaking }.getOrDefault(false))
 
     /** "Notificación nueva de …": only who (and, with [count], how many are unread), when it is not read whole now. */
     fun announce(n: Notice, count: Int = 0) {
@@ -190,6 +237,11 @@ class Speaker(context: Context) {
     fun shutdown() = tts.shutdown()
 
     companion object {
+        /** How long a started player may stay without moving before it is replaced. */
+        private const val CHECK_MS = 1_200L
+        /** How long the radio's voice may take to start sounding before a new engine is opened. */
+        private const val START_MS = 4_000L
+
         /** Where the phone's notification tone is kept on the radio. */
         const val TONE_FILE = "tono-del-telefono"
 
