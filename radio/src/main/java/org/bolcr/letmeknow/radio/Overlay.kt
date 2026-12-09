@@ -103,8 +103,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val FOLD_MS = 5_000L
         /** Several messages of one person in a row (41 photos): said once, this long after the last one came. */
         const val SETTLE_MS = 1_200L
-        /** Between one bubble and the next when they follow the one moved, like a wave. */
-        const val STAGGER_MS = 300L
         /** How often the moved bubble's place is kept for the others to follow: a few times a second. */
         const val SAMPLE_MS = 80L
     }
@@ -343,7 +341,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /**
      * Touching opens. Dragging moves the touched bubble with the finger, and the others follow it as a wave: the ones
-     * next to it [STAGGER_MS] later, the next ones twice that, and so on, above and below ([Wave]). Holding still
+     * next to it [Settings.stagger] later, the next ones twice that, and so on, above and below ([Wave]). Holding still
      * fills an orange ring around the photo and opens [onHold] by itself. Ignoring is done from the window.
      */
     @SuppressLint("ClickableViewAccessibility")
@@ -496,12 +494,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /**
      * All the bubbles moving together: the touched one ([lead]) with the finger, each of the others where the touched
-     * one was [STAGGER_MS] times its distance in the line ago, so the movement goes out from it like a wave, up and
+     * one was [Settings.stagger] times its distance in the line ago, so the movement goes out from it like a wave, up and
      * down. Where the touched one goes is kept a few times a second ([SAMPLE_MS]); in between the others glide
      * smoothly from one kept point to the next. Their pictures move on a [Stage]; the real ones wait hidden.
      */
     private inner class Wave(private val v: View, private val root: ViewGroup) {
         private val stage = Stage()
+        /** Between one bubble and the next, as chosen in Ajustes. */
+        private val stagger = Settings.stagger(context)
         private val rows = (0 until root.childCount).map { root.getChildAt(it) }
         private val at = rows.indexOf(v)
         private val flyers = rows.map { Flyer(it, stage) }
@@ -561,7 +561,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val t = now()
             for ((i, f) in flyers.withIndex()) {
                 if (i == at) continue
-                val (x, y) = place(t - abs(i - at) * STAGGER_MS)
+                val (x, y) = place(t - abs(i - at) * stagger)
                 f.moveTo(xOf(rows[i], x), y + rows[i].top - v.top)
             }
             if (t >= endsAt) finish()
@@ -574,7 +574,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val params = bubblesParams
             if (params == null || !root.isAttachedToWindow) { finish(); return }
             // Whatever happens, never left flying.
-            main.postDelayed({ finish() }, abs(rows.size) * STAGGER_MS + 1500)
+            main.postDelayed({ finish() }, abs(rows.size) * stagger + 1500)
             val dm = context.resources.displayMetrics
             val width = dm.widthPixels
             left = fingerX < width / 2
@@ -606,7 +606,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                     override fun onAnimationEnd(a: android.animation.Animator) {
                         keep(leadX, leadY, force = true)
                         val far = rows.indices.maxOf { abs(it - at) }
-                        endsAt = now() + far * STAGGER_MS + 60
+                        endsAt = now() + far * stagger + 60
                     }
                 })
                 start()
