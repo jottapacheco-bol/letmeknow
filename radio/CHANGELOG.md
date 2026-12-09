@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.23
+
+- Una burbuja que se cierra (o se abre) ya no se queda a medias por varios segundos: antes la ventana de las burbujas cambiaba de tamaño en cada cuadro de la animación, y eso al radio le cuesta mucho; ahora mantiene su tamaño mientras dura y se ajusta una sola vez al final.
+
 ## 1.0.22
 
 - Al arrastrar, cada burbuja sigue a la de al lado 0,1 segundos después (antes 0,3).

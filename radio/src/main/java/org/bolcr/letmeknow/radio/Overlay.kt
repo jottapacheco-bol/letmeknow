@@ -305,6 +305,12 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val from = if (folded) 1f else 0f
         val to = 1f - from
         if (!animated) { at(to); return }
+        // The window keeps one size while the bubble changes: resizing the window every frame was so slow on the
+        // radio that a folding bubble stayed half open for seconds.
+        val root = bubbles
+        val held = root != null && row.parent === root && holdWidth(
+            if (folded) root.width
+            else root.width.coerceAtLeast(root.paddingLeft + row.width + wordsW + badgeW + 2 * gap + (endPad - ballPad) + look.px(16) + root.paddingRight))
         ValueAnimator.ofFloat(from, to).apply {
             duration = 420
             interpolator = if (folded) DecelerateInterpolator(1.6f) else OvershootInterpolator(1.1f)
@@ -313,9 +319,33 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 override fun onAnimationEnd(a: android.animation.Animator) {
                     // Back to its own size when open, so a longer name later still fits.
                     if (!folded) { words.layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT; badge.layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT; row.requestLayout() }
+                    if (held) releaseWidth()
                 }
             })
             start()
+        }
+    }
+
+    /** Bubbles changing shape now; while any is, the bubbles' window keeps a fixed width. */
+    private var widthHolds = 0
+
+    private fun holdWidth(w: Int): Boolean {
+        val root = bubbles ?: return false
+        val p = bubblesParams ?: return false
+        widthHolds++
+        val target = maxOf(w, if (p.width > 0) p.width else root.width)
+        if (p.width != target) { p.width = target; runCatching { wm.updateViewLayout(root, p) } }
+        return true
+    }
+
+    private fun releaseWidth() {
+        if (--widthHolds > 0) return
+        widthHolds = 0
+        val root = bubbles ?: return
+        val p = bubblesParams ?: return
+        if (p.width != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            p.width = ViewGroup.LayoutParams.WRAP_CONTENT
+            runCatching { wm.updateViewLayout(root, p) }
         }
     }
 
