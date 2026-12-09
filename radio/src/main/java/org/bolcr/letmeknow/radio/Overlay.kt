@@ -105,6 +105,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val SETTLE_MS = 1_200L
         /** Between one bubble and the next when they follow the one moved, like a wave. */
         const val STAGGER_MS = 300L
+        /** How often the moved bubble's place is kept for the others to follow: a few times a second. */
+        const val SAMPLE_MS = 80L
     }
 
     private fun changed(arrived: Notice?) {
@@ -130,6 +132,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     private fun refreshBubbles(arrived: Notice?) {
         if (!allowed()) return
+        // Not while the bubbles move: taking them away under the finger lost the touch and froze them.
+        if (flying) { refreshLater = true; return }
         look = Look(context)
         // Silenced conversations (or everything, from the radio's screen) are not shown until the silence ends.
         val notices = if (Settings.muted()) emptyList() else Inbox.all.filter { !Settings.muted(it) }
@@ -140,12 +144,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val root = bubbles ?: createBubbles()
         root.visibility = View.VISIBLE
         root.removeAllViews()
+        rowOf.clear()
         root.gravity = if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END
         var first = true
         // The one that just arrived comes in whole, with its name, and folds in 5 seconds.
         if (arrived != null) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
         notices.take(4).forEach { n ->
             val b = bubble(n)
+            rowOf[n.key] = b
             if (n.key == arrived?.key) foldLater(n.key, b)
             root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (!first) topMargin = look.px(22) })
             first = false
@@ -240,6 +246,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         return row
     }
 
+    /** The bubble shown now for each conversation. */
+    private val rowOf = HashMap<String, View>()
+
     /** Conversations showing their name now (just arrived, or touched once); the others are just the ball. */
     private val unfolded = HashMap<String, Runnable>()
 
@@ -247,7 +256,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private fun foldLater(key: String, row: View) {
         unfolded[key]?.let { main.removeCallbacks(it) }
         val r = Runnable {
-            if (unfolded.remove(key) != null && row.isAttachedToWindow) fold(row as ViewGroup, animated = true)
+            // The bubbles may have been drawn again since: the one shown now for this conversation folds.
+            if (flying) { foldLater(key, row); return@Runnable }
+            if (unfolded.remove(key) == null) return@Runnable
+            val now = rowOf[key]?.takeIf { it.isAttachedToWindow } ?: row.takeIf { it.isAttachedToWindow }
+            now?.let { fold(it as ViewGroup, animated = true) }
         }
         unfolded[key] = r
         main.postDelayed(r, FOLD_MS)
@@ -410,92 +423,90 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /** While the bubbles fly to their new place: touching them waits until they are there. */
     private var flying = false
-
-    /** Where a window put at (0, 0) really shows on the screen (the status bar can push it down). */
-    private var inset = android.graphics.Point(0, 0)
-    private var insetKnown = false
+    /** Something changed while they flew: the bubbles are drawn again when they land. */
+    private var refreshLater = false
 
     /**
-     * A picture of a bubble (with its shadow) in its own small window that can't be touched: what moves while the
-     * real bubbles wait. [left] and [top] are where the bubble itself is on the screen.
+     * One window over the whole screen that can't be touched, only while the bubbles move: their pictures slide in it.
+     * Moving a picture inside one window is cheap; moving several windows many times a second froze the radio.
      */
-    private inner class Flyer(from: View) {
+    private inner class Stage {
+        val frame = FrameLayout(context).apply { clipChildren = false }
+        /** Where the stage's corner is on the screen (the status bar can push it down). */
+        var ox = 0
+            private set
+        var oy = 0
+            private set
+
+        init {
+            runCatching {
+                wm.addView(frame, WindowManager.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT,
+                ).apply { gravity = Gravity.TOP or Gravity.START })
+            }
+            frame.post {
+                val at = IntArray(2)
+                frame.getLocationOnScreen(at)
+                ox = at[0]; oy = at[1]
+            }
+        }
+
+        fun remove() { runCatching { wm.removeView(frame) } }
+    }
+
+    /** A picture of a bubble (with its shadow) on the [Stage]. [left] and [top] are where the bubble is on screen. */
+    private inner class Flyer(from: View, private val stage: Stage) {
         private val pad = look.px(40)
-        val view = ImageView(context)
-        private val params = WindowManager.LayoutParams(
-            from.width + 2 * pad, from.height + 2 * pad,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.START }
+        private val view = ImageView(context)
         var left = 0
             private set
         var top = 0
             private set
 
         init {
-            val picture = android.graphics.Bitmap.createBitmap(params.width.coerceAtLeast(1), params.height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            val w = (from.width + 2 * pad).coerceAtLeast(1)
+            val h = (from.height + 2 * pad).coerceAtLeast(1)
+            val picture = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
             val canvas = Canvas(picture)
             canvas.translate(pad.toFloat(), pad.toFloat())
             from.draw(canvas)
             view.setImageBitmap(picture)
+            stage.frame.addView(view, FrameLayout.LayoutParams(w, h))
             val at = IntArray(2)
             from.getLocationOnScreen(at)
             moveTo(at[0], at[1])
-            runCatching { wm.addView(view, params) }
-            if (!insetKnown) view.post {
-                // The first one tells how far the screen moves an overlay window; the next ones already know.
-                val seen = IntArray(2)
-                view.getLocationOnScreen(seen)
-                inset = android.graphics.Point(seen[0] - params.x, seen[1] - params.y)
-                insetKnown = true
-                moveTo(left, top)
-            }
         }
 
         fun moveTo(x: Int, y: Int) {
             left = x; top = y
-            params.x = x - pad - inset.x
-            params.y = y - pad - inset.y
-            if (view.isAttachedToWindow) runCatching { wm.updateViewLayout(view, params) }
+            view.translationX = (x - pad - stage.ox).toFloat()
+            view.translationY = (y - pad - stage.oy).toFloat()
         }
-
-        fun glide(x: Int, y: Int, delay: Long, ms: Long, ease: android.animation.TimeInterpolator, end: (() -> Unit)? = null) {
-            val fx = left
-            val fy = top
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                startDelay = delay
-                duration = ms
-                interpolator = ease
-                addUpdateListener {
-                    val k = it.animatedValue as Float
-                    moveTo((fx + (x - fx) * k).toInt(), (fy + (y - fy) * k).toInt())
-                }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(a: android.animation.Animator) { end?.invoke() }
-                })
-                start()
-            }
-        }
-
-        fun remove() { runCatching { wm.removeView(view) } }
     }
 
     /**
      * All the bubbles moving together: the touched one ([lead]) with the finger, each of the others where the touched
      * one was [STAGGER_MS] times its distance in the line ago, so the movement goes out from it like a wave, up and
-     * down. Their pictures move ([Flyer]); the real ones wait hidden and come back at the new place.
+     * down. Where the touched one goes is kept a few times a second ([SAMPLE_MS]); in between the others glide
+     * smoothly from one kept point to the next. Their pictures move on a [Stage]; the real ones wait hidden.
      */
     private inner class Wave(private val v: View, private val root: ViewGroup) {
+        private val stage = Stage()
         private val rows = (0 until root.childCount).map { root.getChildAt(it) }
         private val at = rows.indexOf(v)
-        private val flyers = rows.map { Flyer(it) }
+        private val flyers = rows.map { Flyer(it, stage) }
         val lead: Flyer get() = flyers[at]
-        /** Where the touched one was, and when. */
+        /** Where the touched one was, and when: a few points a second. */
         private val trail = ArrayList<Triple<Long, Int, Int>>()
         private var left = !(bubblesParams?.let { it.gravity and Gravity.END == Gravity.END } ?: true)
         private var endsAt = Long.MAX_VALUE
+        private var lastTouch = now()
+        private var released = false
+        private var over = false
         private var done: (() -> Unit)? = null
         private val ticker = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1000; repeatCount = ValueAnimator.INFINITE
@@ -514,27 +525,50 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         /** Where [c]'s left edge goes when the touched one is at [x]: lined up on the side of the screen it is on. */
         private fun xOf(c: View, x: Int) = if (left) x else x + v.width - c.width
 
+        private fun keep(x: Int, y: Int, force: Boolean = false) {
+            val t = now()
+            if (!force && t - trail.last().first < SAMPLE_MS) return
+            trail += Triple(t, x, y)
+            if (trail.size > 120) trail.subList(0, 60).clear()
+        }
+
         fun moveTo(x: Int, y: Int, fingerX: Float) {
+            lastTouch = now()
             left = fingerX < context.resources.displayMetrics.widthPixels / 2
             lead.moveTo(x, y)
-            trail += Triple(now(), x, y)
-            if (trail.size > 400) trail.subList(0, 200).clear()
+            keep(x, y)
+        }
+
+        /** The touched one's place [back] ms ago, between the two kept points around then. */
+        private fun place(back: Long): Pair<Int, Int> {
+            val i = trail.indexOfLast { it.first <= back }
+            if (i < 0) return trail.first().let { it.second to it.third }
+            val a = trail[i]
+            val b = trail.getOrNull(i + 1) ?: return a.second to a.third
+            val k = ((back - a.first).toFloat() / (b.first - a.first).coerceAtLeast(1)).coerceIn(0f, 1f)
+            return (a.second + (b.second - a.second) * k).toInt() to (a.third + (b.third - a.third) * k).toInt()
         }
 
         private fun step() {
+            // The touch was lost (the bubbles were redrawn, the finger left the screen unseen): let go where it is.
+            if (!released && (!v.isAttachedToWindow || now() - lastTouch > 6000)) letGo(lead.left + v.width / 2f)
             val t = now()
             for ((i, f) in flyers.withIndex()) {
                 if (i == at) continue
-                val back = t - abs(i - at) * STAGGER_MS
-                val p = trail.lastOrNull { it.first <= back } ?: trail.first()
-                f.moveTo(xOf(rows[i], p.second), p.third + rows[i].top - v.top)
+                val (x, y) = place(t - abs(i - at) * STAGGER_MS)
+                f.moveTo(xOf(rows[i], x), y + rows[i].top - v.top)
             }
             if (t >= endsAt) finish()
         }
 
         /** Let go: they settle where the touched one is, a little higher or lower if they don't all fit there. */
         fun letGo(fingerX: Float) {
-            val params = bubblesParams ?: return finish()
+            if (released) return
+            released = true
+            val params = bubblesParams
+            if (params == null || !root.isAttachedToWindow) { finish(); return }
+            // Whatever happens, never left flying.
+            main.postDelayed({ finish() }, abs(rows.size) * STAGGER_MS + 1500)
             val dm = context.resources.displayMetrics
             val width = dm.widthPixels
             left = fingerX < width / 2
@@ -543,8 +577,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val rootAt = IntArray(2)
             root.getLocationOnScreen(rootAt)
             val insetY = rootAt[1] - params.y
-            val insetX = if (wasLeft) rootAt[0] - params.x else inset.x
-            val right = if (wasLeft) width + inset.x else rootAt[0] + root.width + params.x
+            val insetX = if (wasLeft) rootAt[0] - params.x else 0
+            val right = if (wasLeft) width else rootAt[0] + root.width + params.x
             val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
             val winTop = (lead.top - v.top).coerceIn(insetY, lowest)
             val room = (width - root.width).coerceAtLeast(0)
@@ -554,20 +588,19 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             // The touched one slides to its place (only if they didn't fit); the others keep following it.
             val fx = lead.left
             val fy = lead.top
+            keep(fx, fy, force = true)
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = if (fx == leadX && fy == leadY) 1 else 220
                 interpolator = DecelerateInterpolator(1.4f)
                 addUpdateListener {
                     val k = it.animatedValue as Float
-                    val nx = (fx + (leadX - fx) * k).toInt()
-                    val ny = (fy + (leadY - fy) * k).toInt()
-                    lead.moveTo(nx, ny)
-                    trail += Triple(now(), nx, ny)
+                    lead.moveTo((fx + (leadX - fx) * k).toInt(), (fy + (leadY - fy) * k).toInt())
                 }
                 addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(a: android.animation.Animator) {
+                        keep(leadX, leadY, force = true)
                         val far = rows.indices.maxOf { abs(it - at) }
-                        endsAt = now() + far * STAGGER_MS + 40
+                        endsAt = now() + far * STAGGER_MS + 60
                     }
                 })
                 start()
@@ -580,19 +613,23 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 if (left != wasLeft) {
                     Settings.setBubblesLeft(context, left)
                     params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
+                    refreshLater = true
                 }
                 runCatching { wm.updateViewLayout(root, params) }
-                if (left != wasLeft) refreshBubbles(null)
             }
         }
 
         private fun finish() {
+            if (over) return
+            over = true
             ticker.cancel()
             done?.invoke()
             done = null
             root.alpha = 1f
             flying = false
-            main.post { flyers.forEach { it.remove() } }
+            // The real ones show at the new place first, then the pictures go: nothing blinks.
+            main.post { stage.remove() }
+            if (refreshLater) { refreshLater = false; main.post { refreshBubbles(null) } }
         }
     }
 

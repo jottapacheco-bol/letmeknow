@@ -1,5 +1,11 @@
 # LetMeKnow del radio
 
+## 1.0.18
+
+- Arrastrar las burbujas ya no pega el radio: antes cada burbuja era una ventana aparte que se movía muchas veces por segundo; ahora se mueven dentro de una sola ventana, y el lugar de la tocada se guarda unas pocas veces por segundo para que las demás la sigan en onda.
+- Si llega un mensaje mientras arrastra, las burbujas se vuelven a dibujar al soltar (antes se perdía el toque y quedaban congeladas, sin responder).
+- Las burbujas abiertas se cierran a los 5 segundos aunque se hayan vuelto a dibujar en ese rato (antes a veces se quedaban abiertas).
+
 ## 1.0.17
 
 - Al arrastrar una burbuja, las demás la siguen mientras se mueve, como una onda: las de al lado 0,3 segundos después, las siguientes 0,6, y así, hacia arriba y hacia abajo. Al soltarla se acomodan ahí (si no caben, se corren lo justo).
