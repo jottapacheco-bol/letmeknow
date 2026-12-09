@@ -1670,20 +1670,30 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         // The microphone takes what is left, so the buttons below always fit on the radio's screen.
         c.addView(micBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val words = text("", 36f, look.ink, bold = true).apply { gravity = Gravity.CENTER; minLines = 2; maxLines = 3; ellipsize = TextUtils.TruncateAt.START }
-        c.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = look.px(12) })
+        // Three lines tall; a longer answer scrolls by itself so the last words said are always the ones seen.
+        val words = text("", 36f, look.ink, bold = true).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        val wordsBox = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(words, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        c.addView(wordsBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, words.lineHeight * 3 + words.paddingTop + words.paddingBottom).apply { bottomMargin = look.px(12) })
+        fun showWords(s: String) {
+            words.text = s
+            wordsBox.post { wordsBox.scrollTo(0, (words.height - wordsBox.height).coerceAtLeast(0)) }
+        }
 
         var said = ""
         val d = Dictation(context,
-            onWords = { w, final -> said = w; words.text = if (final) w else "$w…" },
+            onWords = { w, final -> said = w; showWords(if (final) w else "$w…") },
             onLevel = { level -> mic.scaleX = 1f + level * 0.12f; mic.scaleY = mic.scaleX },
-            onFail = { if (said.isBlank()) words.text = "No le oí. Toque «Otra vez»."; ripples.stop() })
+            onFail = { if (said.isBlank()) showWords("No le oí. Toque «Otra vez»."); ripples.stop() })
         dictation = d
 
         val actions = row(Gravity.CENTER)
         actions.addView(action(R.drawable.ic_close, "Cancelar", look.chip, Look.RED, size = look.px(104)) { showRead(key, fade = true) }, spaced())
         actions.addView(action(R.drawable.ic_redo, "Otra vez", look.chip, look.ink, size = look.px(104)) {
-            said = ""; words.text = ""; ripples.start(); d.start()
+            said = ""; showWords(""); ripples.start(); d.start()
         }, spaced())
         actions.addView(action(R.drawable.ic_send, "Enviar", Look.GREEN, Look.ON_GREEN, size = look.px(104)) {
             if (said.isNotBlank()) {
@@ -1694,7 +1704,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         c.addView(actions)
 
         if (!d.available) {
-            words.text = "Este radio no tiene dictado por voz. Use una respuesta rápida."
+            showWords("Este radio no tiene dictado por voz. Use una respuesta rápida.")
             return
         }
         speaker.onSpeaking = {}

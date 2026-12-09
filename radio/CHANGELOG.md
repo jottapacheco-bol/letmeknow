@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.21
+
+- Al dictar una respuesta larga, el texto ya no se corta: el cuadro muestra tres líneas y baja solo, así siempre se ven las últimas palabras que dijo.
+
 ## 1.0.20
 
 - Arrastrar ya no se pega: al empezar a mover, la app dejaba de escuchar ese mismo dedo, así que las burbujas se quedaban quietas hasta que a los 6 segundos se soltaban solas. Ahora siguen al dedo todo el rato.
