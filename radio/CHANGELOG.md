@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.22
+
+- Al arrastrar, cada burbuja sigue a la de al lado 0,1 segundos después (antes 0,3).
+- En Ajustes, «Al arrastrar las burbujas» deja escoger: Juntas, 0,1 s, 0,2 s o 0,3 s.
+
 ## 1.0.21
 
 - Al dictar una respuesta larga, el texto ya no se corta: el cuadro muestra tres líneas y baja solo, así siempre se ven las últimas palabras que dijo.

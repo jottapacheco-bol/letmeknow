@@ -261,6 +261,23 @@ class MainActivity : Activity() {
         }), spaced())
         CloudVoice.problem?.let { voiceState.text = "✗ $it"; voiceState.setTextColor(Look.RED) }
 
+        // When dragging the bubbles, how far behind each one follows the one next to it.
+        val steps = row()
+        listOf(0L to "Juntas", 100L to "0,1 s", 200L to "0,2 s", 300L to "0,3 s").forEachIndexed { i, (ms, label) ->
+            val on = Settings.stagger(this) == ms
+            steps.addView(pill(label, if (on) Look.ORANGE else look.chip, if (on) Look.ON_ORANGE else look.ink) {
+                Settings.setStagger(this, ms)
+                build()
+            }, LinearLayout.LayoutParams(0, look.px(72), 1f).apply { if (i > 0) marginStart = look.px(12) })
+        }
+        col.addView(card(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("Al arrastrar las burbujas", 22f, look.ink, true))
+            addView(text("Cuánto tarda cada una en seguir a la de al lado:", 18f, look.soft, false),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(8) })
+            addView(steps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+        }), spaced())
+
         val address = EditText(this).apply {
             setText(Settings.phoneAddress(this@MainActivity))
             hint = "Se busca solo"
