@@ -75,6 +75,8 @@ class MainActivity : Activity() {
         val head = Ui.column(c).apply { setPadding(pad, pad, pad, Ui.dp(c, 8)) }
         head.add(Ui.text(c, "LetMeKnow", 30f, ink, bold = true))
         head.add(Ui.text(c, "Manda las notificaciones al radio del carro, en letra grande.", 16f, soft), top = Ui.dp(c, 4))
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        head.add(Ui.text(c, "Versión $version", 14f, soft), top = Ui.dp(c, 4))
 
         listenerState = step(head, "1. Leer las notificaciones", "Dar permiso") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
