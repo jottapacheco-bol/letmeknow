@@ -1,5 +1,11 @@
 # LetMeKnow del radio
 
+## 1.0.30
+
+- El botón «En voz alta» ahora dice «Voz alta».
+- Los botones de la izquierda son un poco más pequeños y cada texto deja espacio antes del botón de abajo, igual que el que tiene arriba.
+- La carita de «Rápidas» es del mismo tamaño que los otros íconos.
+
 ## 1.0.29
 
 - Los botones de la izquierda vuelven a ser grandes: casi sin espacio entre uno y otro, así caben los cinco sin cortarse.
