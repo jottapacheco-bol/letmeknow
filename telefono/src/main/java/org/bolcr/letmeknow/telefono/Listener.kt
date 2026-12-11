@@ -29,26 +29,19 @@ class Listener : NotificationListenerService() {
     /** What was last sent for each key, so an update that changes nothing is not sent again. */
     private val sent = ConcurrentHashMap<String, String>()
 
-    /** The conversation the radio's window shows now, or empty (version 7). */
-    @Volatile private var radioShows = ""
-
-    /** The phone was unlocked: if the radio shows a conversation, it opens here (as «En el teléfono» would).
-     *  USER_PRESENT is the usual sign, but when Samsung's Smart Lock keeps the phone unlocked the screen may just turn
-     *  on with no lock screen to pass, so SCREEN_ON counts too when the keyguard is already gone. The opening waits a
-     *  moment, so it isn't lost while the lock screen is still going away. */
+    /** The phone was unlocked: the radio is told, and if it has a conversation open it presses «En el teléfono»
+     *  (which opens it here). USER_PRESENT is the usual sign, but when Samsung's Smart Lock keeps the phone unlocked
+     *  the screen may just turn on with no lock screen to pass, so SCREEN_ON counts too when the keyguard is already
+     *  gone. It waits a moment, so the opening isn't lost while the lock screen is still going away. */
     private val unlocked = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
-            if (radioShows.isEmpty() || Server.radio == null) return
+            if (!Choices.openOnUnlock(c) || Server.radio == null) return
             val guard = getSystemService(android.app.KeyguardManager::class.java)
             if (i.action == android.content.Intent.ACTION_SCREEN_ON && guard?.isKeyguardLocked == true) return
             later.removeCallbacksAndMessages(null)
             later.postDelayed({
-                if (guard?.isKeyguardLocked == true) return@postDelayed
-                val key = radioShows
-                if (key.isEmpty() || Server.radio == null) return@postDelayed
-                radioShows = ""
-                open(key)
-                Server.send(Protocol.message(Protocol.OPENED) { put("key", key) })
+                if (guard?.isKeyguardLocked == true || Server.radio == null) return@postDelayed
+                Server.send(Protocol.message(Protocol.UNLOCKED))
             }, UNLOCK_WAIT_MS)
         }
     }
@@ -116,7 +109,6 @@ class Listener : NotificationListenerService() {
             Protocol.OPEN -> open(msg.optString("key"))
             Protocol.REPLY -> reply(msg.optString("key"), msg.optString("text"))
             Protocol.MARK_READ -> markRead(msg.optString("key"))
-            Protocol.WINDOW -> radioShows = msg.optString("key")
         }
     }
 

@@ -28,7 +28,7 @@ object Protocol {
     /** How the phone is announced on the network (NSD / mDNS). */
     const val SERVICE_TYPE = "_letmeknow._tcp."
     const val SERVICE_NAME = "LetMeKnow"
-    const val VERSION = 7
+    const val VERSION = 8
 
     /** The radio pings this often, and gives up on a connection that said nothing for [SILENT_MS]. */
     const val PING_MS = 10_000L
@@ -44,10 +44,8 @@ object Protocol {
     const val REPLY = "reply"
     /** Radio to phone: press the notification's "Marcar como leído" (version 6). */
     const val MARK_READ = "markread"
-    /** Radio to phone: the conversation shown in the radio's window now (`key`, empty when none; version 7). */
-    const val WINDOW = "window"
-    /** Phone to radio: it was unlocked and opened the conversation the radio shows (`key`; version 7). */
-    const val OPENED = "opened"
+    /** Phone to radio: the phone was just unlocked; the radio presses «En el teléfono» if a conversation is open (version 8). */
+    const val UNLOCKED = "unlocked"
     const val PING = "ping"
     const val PONG = "pong"
 

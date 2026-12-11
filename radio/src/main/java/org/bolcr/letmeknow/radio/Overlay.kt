@@ -50,21 +50,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private var bubblesParams: WindowManager.LayoutParams? = null
     private var panel: FrameLayout? = null
     private var card: LinearLayout? = null
-    /** The conversation open in the panel. The phone is told, so unlocking it opens that same one there. */
+    /** The conversation open in the panel. */
     private var openKey: String? = null
-        set(v) {
-            if (field == v) return
-            field = v
-            send(Protocol.message(Protocol.WINDOW) { put("key", v.orEmpty()) })
-        }
 
-    /** After connecting again: the phone is told which conversation is shown. */
-    fun windowAgain() = send(Protocol.message(Protocol.WINDOW) { put("key", openKey.orEmpty()) })
-
-    /** The phone was unlocked with this conversation shown: it opened it there, so the window closes like «En el teléfono». */
-    fun openedOnPhone(key: String) {
-        if (key.isEmpty() || openKey != key || card == null) return
-        toPhone(key, opened = true)
+    /** The phone was just unlocked: if a conversation is open here, the same as touching «En el teléfono». */
+    fun phoneUnlocked() {
+        val key = openKey ?: return
+        if (card == null) return
+        toPhone(key)
     }
     /**
      * The conversation the window shows, kept even if the phone takes its notification away (opening WhatsApp on
@@ -2198,12 +2191,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** "Listo": a green check grows, then the next conversation (or the panel closes). */
-    /**
-     * «En el teléfono»: the phone opens the chat (and the radio's window closes). [opened]: the phone already did,
-     * because it was unlocked.
-     */
-    private fun toPhone(key: String, opened: Boolean = false) {
-        if (!opened) send(Protocol.message(Protocol.OPEN) { put("key", key) })
+    /** «En el teléfono» (touched, or the phone was unlocked): the phone opens the chat and the radio's window closes. */
+    private fun toPhone(key: String) {
+        send(Protocol.message(Protocol.OPEN) { put("key", key) })
         if (find(key)?.voice == true) CarAudio.open(context)
         done(key, closeAfter = true)
     }

@@ -61,10 +61,8 @@ class RadioService : Service() {
                 val shown = all.filter { !Settings.ignored(it) }
                 Settings.hearAll(this, shown)
                 Inbox.replace(shown) { Settings.ignoredTime(it) }
-                // A new connection: the phone learns again which conversation the window shows.
-                overlay.windowAgain()
             }
-            Protocol.OPENED -> overlay.openedOnPhone(msg.optString("key"))
+            Protocol.UNLOCKED -> overlay.phoneUnlocked()
             Protocol.POST -> msg.optJSONObject("n")?.let { runCatching { Notice.fromJson(it) }.getOrNull() }?.let {
                 if (Settings.ignored(it)) Inbox.remove(it.key) else Inbox.put(it, Settings.fresh(this, it), Settings.ignoredTime(it))
             }

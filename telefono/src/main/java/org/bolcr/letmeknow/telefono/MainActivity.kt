@@ -102,6 +102,14 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> Choices.setPaused(c, on) }
         }
         head.add(pause, top = Ui.dp(c, 18))
+        val unlock = Switch(c).apply {
+            text = "Al desbloquear el teléfono, abrir aquí la conversación abierta en el radio"
+            textSize = 16f
+            setTextColor(ink)
+            isChecked = Choices.openOnUnlock(c)
+            setOnCheckedChangeListener { _, on -> Choices.setOpenOnUnlock(c, on) }
+        }
+        head.add(unlock, top = Ui.dp(c, 12))
 
         head.add(Ui.text(c, "Apps que llegan al radio", 20f, ink, bold = true), top = Ui.dp(c, 26))
         val search = EditText(c).apply {
