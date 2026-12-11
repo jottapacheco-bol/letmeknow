@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.31
+
+- La carita de «Rápidas» vuelve a ocupar todo su espacio, con la línea más gruesa y los ojos y la sonrisa más grandes, para que pese lo mismo que los otros íconos.
+
 ## 1.0.30
 
 - El botón «En voz alta» ahora dice «Voz alta».
