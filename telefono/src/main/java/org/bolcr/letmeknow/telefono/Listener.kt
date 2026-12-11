@@ -35,15 +35,25 @@ class Listener : NotificationListenerService() {
      *  gone. It waits a moment, so the opening isn't lost while the lock screen is still going away. */
     private val unlocked = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
-            if (!Choices.openOnUnlock(c) || Server.radio == null) return
+            val present = i.action == android.content.Intent.ACTION_USER_PRESENT
             val guard = getSystemService(android.app.KeyguardManager::class.java)
-            if (i.action == android.content.Intent.ACTION_SCREEN_ON && guard?.isKeyguardLocked == true) return
+            if (!present && guard?.isKeyguardLocked == true) return
+            val sign = if (present) "desbloqueo" else "pantalla encendida sin bloqueo"
+            if (!Choices.openOnUnlock(c)) return note(sign, "apagado en el ajuste")
+            if (Server.radio == null) return note(sign, "el radio no estaba conectado")
             later.removeCallbacksAndMessages(null)
             later.postDelayed({
-                if (guard?.isKeyguardLocked == true || Server.radio == null) return@postDelayed
+                if (Server.radio == null) return@postDelayed note(sign, "el radio se desconectó")
                 Server.send(Protocol.message(Protocol.UNLOCKED))
+                note(sign, "avisado al radio")
             }, UNLOCK_WAIT_MS)
         }
+    }
+
+    /** What happened with the last unlock, shown on the main screen while this is being tried in the car. */
+    private fun note(sign: String, what: String) {
+        val time = java.text.SimpleDateFormat("h:mm:ss a", java.util.Locale("es")).format(java.util.Date())
+        lastUnlock = "$time: $sign, $what"
     }
     private val later = android.os.Handler(android.os.Looper.getMainLooper())
     private var listening = false
@@ -415,6 +425,9 @@ class Listener : NotificationListenerService() {
     companion object {
         /** How long after the unlock the conversation opens, so the lock screen has finished going away. */
         private const val UNLOCK_WAIT_MS = 400L
+
+        /** The last unlock and what was done with it (empty until the first one). */
+        @Volatile var lastUnlock = ""
 
         @Volatile var instance: Listener? = null
             private set

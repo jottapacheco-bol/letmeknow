@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var batteryState: TextView
     private var networkState: TextView? = null
     private lateinit var radioState: TextView
+    private lateinit var unlockState: TextView
     private lateinit var adapter: Apps
 
     private companion object {
@@ -110,6 +111,8 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> Choices.setOpenOnUnlock(c, on) }
         }
         head.add(unlock, top = Ui.dp(c, 12))
+        unlockState = Ui.text(c, "", 14f, soft)
+        head.add(unlockState, top = Ui.dp(c, 4))
 
         head.add(Ui.text(c, "Apps que llegan al radio", 20f, ink, bold = true), top = Ui.dp(c, 26))
         val search = EditText(c).apply {
@@ -191,6 +194,7 @@ class MainActivity : Activity() {
         val radio = Server.radio
         radioState.text = if (radio != null) "✅ Radio conectado ($radio)"
         else "⏳ Esperando al radio… (este teléfono: " + Server.addresses().joinToString(", ").ifEmpty { "sin Wi-Fi" } + ")"
+        unlockState.text = Listener.lastUnlock.let { if (it.isEmpty()) "Último desbloqueo: ninguno todavía" else "Último desbloqueo: $it" }
         tick.postDelayed({ refresh() }, 1000)
     }
 

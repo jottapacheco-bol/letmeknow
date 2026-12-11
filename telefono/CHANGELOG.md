@@ -1,5 +1,10 @@
 # LetMeKnow del teléfono
 
+## 1.0.12
+
+- Debajo del ajuste de desbloquear se ve qué pasó con el último desbloqueo (para encontrar por qué no abre la conversación).
+- Al desbloquear avisa al radio sin volver a revisar la pantalla de bloqueo, que en Samsung a veces tarda en irse.
+
 ## 1.0.11
 
 - Al desbloquear el teléfono, le avisa al radio; si el radio tiene una conversación abierta, hace lo mismo que el botón «En el teléfono».
