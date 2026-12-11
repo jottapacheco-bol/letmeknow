@@ -50,8 +50,22 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private var bubblesParams: WindowManager.LayoutParams? = null
     private var panel: FrameLayout? = null
     private var card: LinearLayout? = null
-    /** The conversation open in the panel. */
+    /** The conversation open in the panel. The phone is told, so unlocking it opens that same one there. */
     private var openKey: String? = null
+        set(v) {
+            if (field == v) return
+            field = v
+            send(Protocol.message(Protocol.WINDOW) { put("key", v.orEmpty()) })
+        }
+
+    /** After connecting again: the phone is told which conversation is shown. */
+    fun windowAgain() = send(Protocol.message(Protocol.WINDOW) { put("key", openKey.orEmpty()) })
+
+    /** The phone was unlocked with this conversation shown: it opened it there, so the window closes like «En el teléfono». */
+    fun openedOnPhone(key: String) {
+        if (key.isEmpty() || openKey != key || card == null) return
+        toPhone(key, opened = true)
+    }
     /**
      * The conversation the window shows, kept even if the phone takes its notification away (opening WhatsApp on
      * the phone clears them): the window stays as it was until the driver closes it or moves on.
@@ -901,7 +915,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val dm = context.resources.displayMetrics
         val label = look.px(28)
         val room = (c.height.takeIf { it > 0 } ?: (dm.heightPixels - look.px(120))) - look.px(36)
-        val count = if (n.canReply) 4 else 2
+        val count = (if (n.canReply) 3 else 1) + 1 + (if (n.canRead) 1 else 0)
         val size = ((room - count * label) / count - look.px(14)).coerceIn(look.px(64), look.px(112))
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -925,11 +939,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             place(action(R.drawable.ic_mic, "Responder", Look.BLUE, Look.ON_BLUE, size = size) { showReply(key) }, 1)
             place(action(R.drawable.ic_smile, "Rápidas", look.chip, look.ink, accent = Look.ORANGE, size = size) { showQuick(key) }, 2)
         }
-        place(action(R.drawable.ic_phone, "Teléfono", look.chip, look.ink, size = size) {
-            send(Protocol.message(Protocol.OPEN) { put("key", key) })
-            if (n.voice) CarAudio.open(context)
-            done(key, closeAfter = true)
-        }, 3)
+        // Ignorar: not shown again on the radio (nothing changes on the phone). Leído: also read in WhatsApp.
+        place(action(R.drawable.ic_eye_off, "Ignorar", look.chip, look.ink, size = size) { done(key, closeAfter = false) }, 3)
+        if (n.canRead) {
+            place(action(R.drawable.ic_done_all, "Leído", Look.GREEN, Look.ON_GREEN, size = size) {
+                send(Protocol.message(Protocol.MARK_READ) { put("key", key) })
+                done(key, closeAfter = false)
+            }, 4)
+        }
         whole.addView(rail, LinearLayout.LayoutParams(size + look.px(40), ViewGroup.LayoutParams.MATCH_PARENT))
 
         // The name on top, the whole conversation below: the newest message big at the bottom, the earlier ones
@@ -1040,6 +1057,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 addView(icon(res, look.ink, 30, null).apply { minimumWidth = 0; minimumHeight = 0 },
                     FrameLayout.LayoutParams(look.px(30), look.px(30), Gravity.CENTER))
             }
+            // Every conversation, as a menu, left of the arrows.
+            bar.addView(FrameLayout(context).apply {
+                background = look.round(look.chip, 26, stroke = true)
+                contentDescription = "Todas las conversaciones"
+                setOnClickListener { showAll() }
+                addView(icon(R.drawable.ic_list, look.ink, 30, null), FrameLayout.LayoutParams(look.px(30), look.px(30), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(look.px(84), look.px(52)).apply { marginEnd = look.px(12) })
             bar.addView(flat(R.drawable.ic_prev, "Anterior", -1), LinearLayout.LayoutParams(look.px(170), look.px(52)))
             val dots = row(Gravity.CENTER)
             all.take(8).forEachIndexed { i, _ ->
@@ -1195,21 +1219,20 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val all = Inbox.all
         val at = all.indexOfFirst { it.key == n.key }
         if (full) {
-            smallAt(smallText("A−", "Letra más pequeña") { Settings.setTextScale(context, Settings.textScale(context) - 0.1f); showRead(n.key, fade = true) }, first = true)
+            // «En el teléfono», the letter, this conversation's settings and a big, clear X to close.
+            h.addView(pill(R.drawable.ic_phone, "En el teléfono", look.chip, look.ink, stroke = true) { toPhone(n.key) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, side))
+            smallAt(smallText("A−", "Letra más pequeña") { Settings.setTextScale(context, Settings.textScale(context) - 0.1f); showRead(n.key, fade = true) })
             smallAt(smallText("A+", "Letra más grande") { Settings.setTextScale(context, Settings.textScale(context) + 0.1f); showRead(n.key, fade = true) })
             smallAt(small(R.drawable.ic_settings, "Ajustes de esta conversación") { openMute(n, fromWindow = true) })
-            gap()
-            smallAt(small(R.drawable.ic_list, "Todas las conversaciones") { showAll() }, first = true)
-            gap()
-            // Ignorar: not shown again on the radio (nothing changes on the phone). Leído: also read in WhatsApp.
-            h.addView(pill(R.drawable.ic_eye_off, "Ignorar", look.chip, look.ink, stroke = true) { done(n.key, closeAfter = false) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, side))
-            if (n.canRead) {
-                h.addView(pill(R.drawable.ic_done_all, "Leído", Look.GREEN, Look.ON_GREEN) {
-                    send(Protocol.message(Protocol.MARK_READ) { put("key", n.key) })
-                    done(n.key, closeAfter = false)
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, side).apply { marginStart = look.px(8) })
-            }
+            val x = look.px(76)
+            h.addView(FrameLayout(context).apply {
+                background = look.round(android.graphics.Color.argb(70, 255, 255, 255), 38)
+                contentDescription = "Cerrar"
+                setOnClickListener { closePanel() }
+                addView(icon(R.drawable.ic_close_bold, android.graphics.Color.WHITE, 44, null), FrameLayout.LayoutParams(look.px(44), look.px(44), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(x, x).apply { marginStart = look.px(12) })
+            return h
         } else if (all.size > 1) {
             smallAt(small(R.drawable.ic_prev, "Anterior") { showRead(all[(at - 1 + all.size) % all.size].key, fade = true) })
             val dots = row(Gravity.CENTER).apply { setPadding(look.px(6), 0, look.px(6), 0) }
@@ -2003,6 +2026,16 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** "Listo": a green check grows, then the next conversation (or the panel closes). */
+    /**
+     * «En el teléfono»: the phone opens the chat (and the radio's window closes). [opened]: the phone already did,
+     * because it was unlocked.
+     */
+    private fun toPhone(key: String, opened: Boolean = false) {
+        if (!opened) send(Protocol.message(Protocol.OPEN) { put("key", key) })
+        if (find(key)?.voice == true) CarAudio.open(context)
+        done(key, closeAfter = true)
+    }
+
     private fun done(key: String, closeAfter: Boolean) {
         val c = card ?: return
         // Its messages up to now don't come back to the radio, not even after turning it off.

@@ -29,12 +29,42 @@ class Listener : NotificationListenerService() {
     /** What was last sent for each key, so an update that changes nothing is not sent again. */
     private val sent = ConcurrentHashMap<String, String>()
 
+    /** The conversation the radio's window shows now, or empty (version 7). */
+    @Volatile private var radioShows = ""
+
+    /** The phone was unlocked: if the radio shows a conversation, it opens here (as «En el teléfono» would). */
+    private val unlocked = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            val key = radioShows
+            if (key.isEmpty() || Server.radio == null) return
+            radioShows = ""
+            open(key)
+            Server.send(Protocol.message(Protocol.OPENED) { put("key", key) })
+        }
+    }
+    private var listening = false
+
     override fun onListenerConnected() {
         instance = this
         Server.snapshot = { current().map { it.toJson() } }
         Server.onCommand = ::command
         Server.start(this)
         KeepAlive.start(this)
+        if (!listening) {
+            // Only the system sends it; it can't be in the manifest, it has to be asked for while running.
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlocked, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+                else registerReceiver(unlocked, filter)
+            }
+                .onSuccess { listening = true }
+        }
+    }
+
+    override fun onDestroy() {
+        if (listening) runCatching { unregisterReceiver(unlocked) }
+        listening = false
+        super.onDestroy()
     }
 
     override fun onListenerDisconnected() {
@@ -74,6 +104,7 @@ class Listener : NotificationListenerService() {
             Protocol.OPEN -> open(msg.optString("key"))
             Protocol.REPLY -> reply(msg.optString("key"), msg.optString("text"))
             Protocol.MARK_READ -> markRead(msg.optString("key"))
+            Protocol.WINDOW -> radioShows = msg.optString("key")
         }
     }
 

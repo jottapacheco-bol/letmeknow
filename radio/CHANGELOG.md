@@ -1,5 +1,12 @@
 # LetMeKnow del radio
 
+## 1.0.24
+
+- Ventana nueva (dibujo 23): arriba a la derecha «En el teléfono», A−, A+, el engranaje y una X grande y gruesa en un círculo gris claro.
+- Ignorar y Leído pasan a la barra de botones de la izquierda, debajo de Leer, Responder y Rápidas.
+- Todas las conversaciones (☰) pasa abajo, a la izquierda de las flechas.
+- Si se desbloquea el teléfono con una conversación abierta en el radio, el teléfono la abre y la ventana del radio se cierra (necesita el teléfono 1.0.9).
+
 ## 1.0.23
 
 - Una burbuja que se cierra (o se abre) ya no se queda a medias por varios segundos: antes la ventana de las burbujas cambiaba de tamaño en cada cuadro de la animación, y eso al radio le cuesta mucho; ahora mantiene su tamaño mientras dura y se ajusta una sola vez al final.
