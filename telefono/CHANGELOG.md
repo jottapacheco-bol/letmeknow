@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.9
+
+- Al desbloquear el teléfono con una conversación abierta en la ventana del radio, esa conversación se abre en el teléfono (como «En el teléfono») y la ventana del radio se cierra. Necesita el radio 1.0.24.
+
 ## 1.0.8
 
 - Los mensajes que usted mismo manda (desde el radio o el teléfono) ya no llegan al radio como si fueran nuevos.

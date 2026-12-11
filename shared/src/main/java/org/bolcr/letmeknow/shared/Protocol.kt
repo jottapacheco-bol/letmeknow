@@ -19,7 +19,8 @@ import java.io.ByteArrayOutputStream
  * which stays the same while the title changes ("Sara (4 mensajes)"). Version 6: each line has its time (`t`), the
  * notification says whether it can be marked as read (`read`), and the radio may ask `markread`.
  * Radio to phone: `hello`, `open` (do what touching the notification on the phone does), `reply` (answer the chat
- * with a text, dictated or quick), `ping`.
+ * with a text, dictated or quick), `ping`. Version 7: the radio says which conversation its window shows (`window`,
+ * `key` empty when none); when the phone is unlocked with one shown, the phone opens it and says `opened`.
  */
 object Protocol {
     /** The phone listens here. */
@@ -27,7 +28,7 @@ object Protocol {
     /** How the phone is announced on the network (NSD / mDNS). */
     const val SERVICE_TYPE = "_letmeknow._tcp."
     const val SERVICE_NAME = "LetMeKnow"
-    const val VERSION = 6
+    const val VERSION = 7
 
     /** The radio pings this often, and gives up on a connection that said nothing for [SILENT_MS]. */
     const val PING_MS = 10_000L
@@ -43,6 +44,10 @@ object Protocol {
     const val REPLY = "reply"
     /** Radio to phone: press the notification's "Marcar como leído" (version 6). */
     const val MARK_READ = "markread"
+    /** Radio to phone: the conversation shown in the radio's window now (`key`, empty when none; version 7). */
+    const val WINDOW = "window"
+    /** Phone to radio: it was unlocked and opened the conversation the radio shows (`key`; version 7). */
+    const val OPENED = "opened"
     const val PING = "ping"
     const val PONG = "pong"
 
