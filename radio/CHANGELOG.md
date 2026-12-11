@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.29
+
+- Los botones de la izquierda vuelven a ser grandes: casi sin espacio entre uno y otro, así caben los cinco sin cortarse.
+
 ## 1.0.28
 
 - Los botones de la izquierda tienen siempre el mismo tamaño: al abrir la ventana por primera vez salían más grandes (y se cortaban abajo) y, después de entrar a la lista, más pequeños. Ahora se ajustan a la altura real de la pantalla desde el principio.

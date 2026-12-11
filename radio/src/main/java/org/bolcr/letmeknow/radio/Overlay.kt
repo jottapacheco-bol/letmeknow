@@ -941,13 +941,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         // The column of buttons.
         val dm = context.resources.displayMetrics
         val label = look.px(28)
-        val room = (c.height.takeIf { it > 0 } ?: (dm.heightPixels - look.px(120))) - look.px(36)
+        val room = (c.height.takeIf { it > 0 } ?: (dm.heightPixels - look.px(120))) - look.px(20)
         val count = (if (n.canReply) 3 else 1) + 1 + (if (n.canRead) 1 else 0)
-        val size = ((room - count * label) / count - look.px(14)).coerceIn(look.px(64), look.px(112))
+        // As big as they fit: almost no space between them, the room goes to the buttons.
+        val size = ((room - count * label) / count - look.px(4)).coerceIn(look.px(64), look.px(124))
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(look.px(16), look.px(18), look.px(16), look.px(18))
+            setPadding(look.px(16), look.px(10), look.px(16), look.px(10))
             background = look.round(look.chip, 36)
         }
         fun place(v: View, i: Int) {
@@ -980,7 +981,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (c.height <= 0) rail.post {
             val real = rail.height - rail.paddingTop - rail.paddingBottom
             if (real <= 0) return@post
-            val fit = ((real - count * label) / count - look.px(14)).coerceIn(look.px(64), look.px(112))
+            val fit = ((real - count * label) / count - look.px(4)).coerceIn(look.px(64), look.px(124))
             if (fit == size) return@post
             for (i in 0 until rail.childCount) {
                 val col = rail.getChildAt(i) as? LinearLayout ?: continue
