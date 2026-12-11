@@ -974,7 +974,23 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 done(key, closeAfter = false)
             }, 4)
         }
-        whole.addView(rail, LinearLayout.LayoutParams(size + look.px(40), ViewGroup.LayoutParams.MATCH_PARENT))
+        whole.addView(rail, LinearLayout.LayoutParams(maxOf(size + look.px(40), look.px(132)), ViewGroup.LayoutParams.MATCH_PARENT))
+        // The first time the window opens its real height isn't known yet and the guess was too big (the buttons
+        // came out larger and got cut, then smaller after the list): once it is laid out, they take their true size.
+        if (c.height <= 0) rail.post {
+            val real = rail.height - rail.paddingTop - rail.paddingBottom
+            if (real <= 0) return@post
+            val fit = ((real - count * label) / count - look.px(14)).coerceIn(look.px(64), look.px(112))
+            if (fit == size) return@post
+            for (i in 0 until rail.childCount) {
+                val col = rail.getChildAt(i) as? LinearLayout ?: continue
+                val btn = col.getChildAt(0) as? FrameLayout ?: continue
+                btn.layoutParams = LinearLayout.LayoutParams(fit, fit)
+                btn.getChildAt(0)?.let { it.layoutParams = FrameLayout.LayoutParams((fit * 0.45f).toInt(), (fit * 0.45f).toInt(), Gravity.CENTER) }
+            }
+            rail.layoutParams = rail.layoutParams.apply { width = maxOf(fit + look.px(40), look.px(132)) }
+            rail.requestLayout()
+        }
 
         // The name on top, the whole conversation below: the newest message big at the bottom, the earlier ones
         // above it, a finger's scroll away.
@@ -2268,7 +2284,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             addView(icon(res, accent ?: ink, 56, null).apply { minimumWidth = 0; minimumHeight = 0 }, FrameLayout.LayoutParams(inner, inner, Gravity.CENTER))
         }
         col.addView(btn, LinearLayout.LayoutParams(size, size))
-        col.addView(text(label, 16f, look.soft, bold = true).apply { includeFontPadding = false }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(8) })
+        col.addView(text(label, 16f, look.soft, bold = true).apply { includeFontPadding = false; isSingleLine = true }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(8) })
         return col
     }
 
