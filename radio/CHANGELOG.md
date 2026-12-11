@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.28
+
+- Los botones de la izquierda tienen siempre el mismo tamaño: al abrir la ventana por primera vez salían más grandes (y se cortaban abajo) y, después de entrar a la lista, más pequeños. Ahora se ajustan a la altura real de la pantalla desde el principio.
+- Los nombres de los botones van en una sola línea («Responder» ya no se parte).
+
 ## 1.0.27
 
 - El ícono de la app (WhatsApp) sobre la foto ya no sale cortado: queda dentro del cuadro de la foto.
