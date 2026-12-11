@@ -32,16 +32,27 @@ class Listener : NotificationListenerService() {
     /** The conversation the radio's window shows now, or empty (version 7). */
     @Volatile private var radioShows = ""
 
-    /** The phone was unlocked: if the radio shows a conversation, it opens here (as «En el teléfono» would). */
+    /** The phone was unlocked: if the radio shows a conversation, it opens here (as «En el teléfono» would).
+     *  USER_PRESENT is the usual sign, but when Samsung's Smart Lock keeps the phone unlocked the screen may just turn
+     *  on with no lock screen to pass, so SCREEN_ON counts too when the keyguard is already gone. The opening waits a
+     *  moment, so it isn't lost while the lock screen is still going away. */
     private val unlocked = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
-            val key = radioShows
-            if (key.isEmpty() || Server.radio == null) return
-            radioShows = ""
-            open(key)
-            Server.send(Protocol.message(Protocol.OPENED) { put("key", key) })
+            if (radioShows.isEmpty() || Server.radio == null) return
+            val guard = getSystemService(android.app.KeyguardManager::class.java)
+            if (i.action == android.content.Intent.ACTION_SCREEN_ON && guard?.isKeyguardLocked == true) return
+            later.removeCallbacksAndMessages(null)
+            later.postDelayed({
+                if (guard?.isKeyguardLocked == true) return@postDelayed
+                val key = radioShows
+                if (key.isEmpty() || Server.radio == null) return@postDelayed
+                radioShows = ""
+                open(key)
+                Server.send(Protocol.message(Protocol.OPENED) { put("key", key) })
+            }, UNLOCK_WAIT_MS)
         }
     }
+    private val later = android.os.Handler(android.os.Looper.getMainLooper())
     private var listening = false
 
     override fun onListenerConnected() {
@@ -52,7 +63,7 @@ class Listener : NotificationListenerService() {
         KeepAlive.start(this)
         if (!listening) {
             // Only the system sends it; it can't be in the manifest, it has to be asked for while running.
-            val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT).apply { addAction(android.content.Intent.ACTION_SCREEN_ON) }
             runCatching {
                 if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlocked, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
                 else registerReceiver(unlocked, filter)
@@ -62,6 +73,7 @@ class Listener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        later.removeCallbacksAndMessages(null)
         if (listening) runCatching { unregisterReceiver(unlocked) }
         listening = false
         super.onDestroy()
@@ -409,6 +421,9 @@ class Listener : NotificationListenerService() {
     }
 
     companion object {
+        /** How long after the unlock the conversation opens, so the lock screen has finished going away. */
+        private const val UNLOCK_WAIT_MS = 400L
+
         @Volatile var instance: Listener? = null
             private set
 

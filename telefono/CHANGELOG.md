@@ -1,5 +1,10 @@
 # LetMeKnow del teléfono
 
+## 1.0.10
+
+- Al desbloquear el teléfono también se abre la conversación del radio cuando el teléfono está en Smart Lock (se desbloquea solo al levantarlo, sin huella ni PIN).
+- La pantalla del teléfono dice qué versión está instalada, debajo del título.
+
 ## 1.0.9
 
 - Al desbloquear el teléfono con una conversación abierta en la ventana del radio, esa conversación se abre en el teléfono (como «En el teléfono») y la ventana del radio se cierra. Necesita el radio 1.0.24.
