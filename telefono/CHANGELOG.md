@@ -1,5 +1,10 @@
 # LetMeKnow del teléfono
 
+## 1.0.11
+
+- Al desbloquear el teléfono, le avisa al radio; si el radio tiene una conversación abierta, hace lo mismo que el botón «En el teléfono».
+- Ajuste nuevo: «Al desbloquear el teléfono, abrir aquí la conversación abierta en el radio» (encendido de entrada).
+
 ## 1.0.10
 
 - Al desbloquear el teléfono también se abre la conversación del radio cuando el teléfono está en Smart Lock (se desbloquea solo al levantarlo, sin huella ni PIN).

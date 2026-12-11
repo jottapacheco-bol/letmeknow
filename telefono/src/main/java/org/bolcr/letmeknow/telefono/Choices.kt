@@ -10,6 +10,7 @@ object Choices {
     private const val FILE = "choices"
     private const val APPS = "apps"
     private const val PAUSED = "paused"
+    private const val OPEN_ON_UNLOCK = "open_on_unlock"
     const val WORK = "@work"
     val FIRST = setOf("com.whatsapp", "com.whatsapp.w4b")
 
@@ -31,4 +32,9 @@ object Choices {
     fun paused(c: Context): Boolean = prefs(c).getBoolean(PAUSED, false)
 
     fun setPaused(c: Context, p: Boolean) = prefs(c).edit().putBoolean(PAUSED, p).apply()
+
+    /** Unlocking the phone opens the conversation the radio has open (on unless turned off). */
+    fun openOnUnlock(c: Context): Boolean = prefs(c).getBoolean(OPEN_ON_UNLOCK, true)
+
+    fun setOpenOnUnlock(c: Context, on: Boolean) = prefs(c).edit().putBoolean(OPEN_ON_UNLOCK, on).apply()
 }

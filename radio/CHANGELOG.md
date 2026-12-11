@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.32
+
+- Cuando el teléfono avisa que se desbloqueó y hay una conversación abierta, el radio toca solo «En el teléfono».
+
 ## 1.0.31
 
 - La carita de «Rápidas» vuelve a ocupar todo su espacio, con la línea más gruesa y los ojos y la sonrisa más grandes, para que pese lo mismo que los otros íconos.
