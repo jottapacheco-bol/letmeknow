@@ -943,8 +943,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val label = look.px(28)
         val room = (c.height.takeIf { it > 0 } ?: (dm.heightPixels - look.px(120))) - look.px(20)
         val count = (if (n.canReply) 3 else 1) + 1 + (if (n.canRead) 1 else 0)
-        // As big as they fit: almost no space between them, the room goes to the buttons.
-        val size = ((room - count * label) / count - look.px(4)).coerceIn(look.px(64), look.px(124))
+        // As big as they fit, keeping a gap under each label like the one above it, so a label never touches
+        // the next button.
+        val gap = look.px(10)
+        val size = ((room - count * (label + gap)) / count).coerceIn(look.px(64), look.px(124))
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -957,7 +959,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             v.translationX = -look.px(24).toFloat()
             v.animate().alpha(1f).translationX(0f).setStartDelay(i * 60L).setDuration(300).start()
         }
-        val listen = action(R.drawable.ic_speaker, "En voz alta", Look.ORANGE, Look.ON_ORANGE, size = size) {
+        val listen = action(R.drawable.ic_speaker, "Voz alta", Look.ORANGE, Look.ON_ORANGE, size = size) {
             if (chain.isNotEmpty() || speaker.speaking) { stopChain(); speaker.stop(); next() } else readFromHere()
         }
         place(listen, 0)
@@ -981,7 +983,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (c.height <= 0) rail.post {
             val real = rail.height - rail.paddingTop - rail.paddingBottom
             if (real <= 0) return@post
-            val fit = ((real - count * label) / count - look.px(4)).coerceIn(look.px(64), look.px(124))
+            val fit = ((real - count * (label + gap)) / count).coerceIn(look.px(64), look.px(124))
             if (fit == size) return@post
             for (i in 0 until rail.childCount) {
                 val col = rail.getChildAt(i) as? LinearLayout ?: continue
