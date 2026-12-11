@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.33
+
+- Al dictar una respuesta, el botón «Otra vez» ahora dice «Volver a dictar».
+
 ## 1.0.32
 
 - Cuando el teléfono avisa que se desbloqueó y hay una conversación abierta, el radio toca solo «En el teléfono».

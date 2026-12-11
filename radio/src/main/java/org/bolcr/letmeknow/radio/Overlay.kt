@@ -1905,12 +1905,12 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val d = Dictation(context,
             onWords = { w, final -> said = w; showWords(if (final) w else "$w…") },
             onLevel = { level -> mic.scaleX = 1f + level * 0.12f; mic.scaleY = mic.scaleX },
-            onFail = { if (said.isBlank()) showWords("No le oí. Toque «Otra vez»."); ripples.stop() })
+            onFail = { if (said.isBlank()) showWords("No le oí. Toque «Volver a dictar»."); ripples.stop() })
         dictation = d
 
         val actions = row(Gravity.CENTER)
         actions.addView(action(R.drawable.ic_close, "Cancelar", look.chip, Look.RED, size = look.px(104)) { showRead(key, fade = true) }, spaced())
-        actions.addView(action(R.drawable.ic_redo, "Otra vez", look.chip, look.ink, size = look.px(104)) {
+        actions.addView(action(R.drawable.ic_redo, "Volver a dictar", look.chip, look.ink, size = look.px(104)) {
             said = ""; showWords(""); ripples.start(); d.start()
         }, spaced())
         actions.addView(action(R.drawable.ic_send, "Enviar", Look.GREEN, Look.ON_GREEN, size = look.px(104)) {
