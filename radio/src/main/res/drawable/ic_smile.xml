@@ -5,32 +5,35 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- The face fills the whole grid; shrunk so it weighs the same as the other icons. -->
+    <group android:scaleX="0.82" android:scaleY="0.82" android:pivotX="12" android:pivotY="12">
     <path
         android:pathData="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.2"
+        android:strokeWidth="2.7"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:pathData="M8 14s1.5 2 4 2 4-2 4-2"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.2"
+        android:strokeWidth="2.7"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:pathData="M9 9h0.01"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.2"
+        android:strokeWidth="2.7"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:pathData="M15 9h0.01"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.2"
+        android:strokeWidth="2.7"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
+    </group>
 </vector>
