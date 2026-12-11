@@ -29,18 +29,13 @@ class Listener : NotificationListenerService() {
     /** What was last sent for each key, so an update that changes nothing is not sent again. */
     private val sent = ConcurrentHashMap<String, String>()
 
-    /** The phone was unlocked: the radio is told, and if it has a conversation open it presses «En el teléfono»
-     *  (which opens it here). USER_PRESENT is the usual sign, but when Samsung's Smart Lock keeps the phone unlocked
-     *  the phone never sends it (the lock screen is passed without a PIN), so SCREEN_ON counts too when no PIN or
-     *  fingerprint is needed. It waits a moment, so the opening isn't lost while the lock screen is still going away. */
+    /** The phone was unlocked (the lock screen is gone, USER_PRESENT): the radio is told, and if it has a
+     *  conversation open it presses «En el teléfono» (which opens it here). Only turning the screen on doesn't count:
+     *  the lock screen is still there. It waits a moment, so the opening isn't lost while the lock screen goes away. */
     private val unlocked = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
-            val present = i.action == android.content.Intent.ACTION_USER_PRESENT
-            val guard = getSystemService(android.app.KeyguardManager::class.java)
-            // Screen on: it counts when the phone asks for no PIN or fingerprint now (Samsung's Smart Lock keeps it
-            // trusted while it is with its owner), even if the lock screen is still drawn for a moment.
-            if (!present && guard?.isDeviceLocked == true) return note("pantalla encendida", "pide clave, se espera el desbloqueo")
-            val sign = if (present) "desbloqueo" else "pantalla encendida sin clave"
+            if (i.action != android.content.Intent.ACTION_USER_PRESENT) return
+            val sign = "desbloqueo"
             if (!Choices.openOnUnlock(c)) return note(sign, "apagado en el ajuste")
             if (Server.radio == null) return note(sign, "el radio no estaba conectado")
             later.removeCallbacksAndMessages(null)
@@ -68,10 +63,10 @@ class Listener : NotificationListenerService() {
         KeepAlive.start(this)
         if (!listening) {
             // Only the system sends it; it can't be in the manifest, it has to be asked for while running.
-            val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT).apply { addAction(android.content.Intent.ACTION_SCREEN_ON) }
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
             runCatching {
                 // EXPORTED: USER_PRESENT is sent by the lock screen (SystemUI), not by "android" itself, and a NOT_EXPORTED
-                // receiver never gets it. Both actions are protected: no other app can send them.
+                // receiver never gets it. It is a protected broadcast: no other app can send it.
                 if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlocked, filter, android.content.Context.RECEIVER_EXPORTED)
                 else registerReceiver(unlocked, filter)
             }

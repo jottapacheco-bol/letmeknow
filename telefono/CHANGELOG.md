@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.15
+
+- Solo encender la pantalla ya no abre la conversación: espera a que se quite la pantalla de bloqueo.
+
 ## 1.0.14
 
 - Ahora sí se entera cuando el teléfono se desbloquea: el aviso lo manda la pantalla de bloqueo de Samsung y antes no se aceptaba.
