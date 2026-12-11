@@ -707,7 +707,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
                     if (event.action == android.view.KeyEvent.ACTION_UP && panel === this) {
-                        if (big != null) closeBig() else closePanel()
+                        if (big != null) closeBig() else if (mode == Mode.LIST && listFrom != null) backFromList() else closePanel()
                     }
                     return true
                 }
@@ -793,8 +793,25 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** Every conversation, newest on top: the photo, who, the app, the last message and how many; a touch opens it. */
+    /** The conversation the list was opened from: going back returns to it. */
+    private var listFrom: String? = null
+    private var listFromNotice: Notice? = null
+
+    /** Back from the list to the conversation it was opened from (or closed, if that one is gone). */
+    private fun backFromList() {
+        val from = listFromNotice
+        listFrom = null
+        listFromNotice = null
+        // Kept even if the phone took it away meanwhile, like the window keeps it.
+        if (from == null) { closePanel(); return }
+        if (Inbox.get(from.key) == null) kept = from
+        showRead(from.key, fade = true)
+    }
+
     private fun showAll() {
         val c = card ?: return
+        listFromNotice = openKey?.let { find(it) }
+        listFrom = listFromNotice?.key
         mode = Mode.LIST
         openKey = null
         kept = null
@@ -806,6 +823,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         c.gravity = Gravity.TOP
         val all = Inbox.all.filter { !Settings.muted(it) }
         val h = row(Gravity.CENTER_VERTICAL)
+        if (listFrom != null) {
+            h.addView(small(R.drawable.ic_prev, "Volver a la conversación") { backFromList() }, LinearLayout.LayoutParams(look.px(64), look.px(64)).apply { marginEnd = look.px(14) })
+        }
         h.addView(icon(R.drawable.ic_list, look.ink, 34, null), LinearLayout.LayoutParams(look.px(34), look.px(34)))
         h.addView(text("Todas las conversaciones · ${all.size}", 30f, look.ink, bold = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.px(14) })
@@ -2325,7 +2345,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 setPadding(p, p, p, p)
             }
             frame.addView(badge, FrameLayout.LayoutParams(b, b, Gravity.END or Gravity.BOTTOM).apply {
-                marginEnd = -look.px(4); bottomMargin = -look.px(4)
+                // Inside the photo's square: anything sticking out was cut by the window's rows.
+                marginEnd = 0; bottomMargin = 0
             })
         }
         if (n.work) {

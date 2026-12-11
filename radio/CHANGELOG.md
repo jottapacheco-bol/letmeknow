@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.27
+
+- El ícono de la app (WhatsApp) sobre la foto ya no sale cortado: queda dentro del cuadro de la foto.
+- En «Todas las conversaciones», el botón de regresar del radio (y la flecha ◀ nueva junto al título) vuelve a la conversación que tenía abierta, en vez de cerrar la ventana.
+
 ## 1.0.26
 
 - «Leer desde aquí» ahora dice «En voz alta» (cabe en una línea).
