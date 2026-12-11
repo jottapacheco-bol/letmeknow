@@ -119,6 +119,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val SETTLE_MS = 1_200L
         /** How often the moved bubble's place is kept for the others to follow: a few times a second. */
         const val SAMPLE_MS = 80L
+        /** How long ☰ says who just wrote, with a window open on another conversation. */
+        const val FLASH_MS = 5_000L
     }
 
     private fun changed(arrived: Notice?) {
@@ -137,6 +139,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 arrived?.key == open && mode == Mode.READ && chain.isEmpty() -> showRead(open, fade = false)
             }
         }
+        // The window's bar learns about it too (a new conversation, or one that went away), staying on this one.
+        if (arrived != null) arrivedElsewhere(arrived) else refreshNav?.invoke()
         refreshBubbles(arrived)
     }
 
@@ -846,6 +850,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun closePanel(animated: Boolean = true) {
         val root = panel ?: return
+        refreshNav = null
         main.post { releaseLater() }
         home?.let { runCatching { context.unregisterReceiver(it) } }
         home = null
@@ -879,6 +884,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** The way each kind of window sits in the card: the message uses all of it, the others are centred. */
     private fun fill(c: LinearLayout, whole: Boolean) {
         c.removeAllViews()
+        refreshNav = null
         if (whole) {
             c.setPadding(0, 0, 0, 0)
             c.gravity = Gravity.TOP
@@ -1040,63 +1046,113 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             }
         }
 
-        // Several conversations: a low bar at the bottom, and a sideways swipe on the words does the same.
-        val all = Inbox.all
-        val at = all.indexOfFirst { it.key == n.key }
-        if (all.size > 1) {
-            fun go(by: Int) {
-                val next = all[(at + by + all.size) % all.size].key
-                textBox.animate().translationX(-by * look.px(80).toFloat()).alpha(0f).setDuration(140)
-                    .withEndAction { showRead(next, fade = true) }.start()
-            }
-            val bar = row(Gravity.CENTER_VERTICAL)
-            fun flat(res: Int, description: String, by: Int) = FrameLayout(context).apply {
-                background = look.round(look.chip, 26, stroke = true)
-                contentDescription = description
-                setOnClickListener { go(by) }
-                addView(icon(res, look.ink, 30, null).apply { minimumWidth = 0; minimumHeight = 0 },
-                    FrameLayout.LayoutParams(look.px(30), look.px(30), Gravity.CENTER))
-            }
-            // Every conversation, as a menu, left of the arrows.
-            bar.addView(FrameLayout(context).apply {
-                background = look.round(look.chip, 26, stroke = true)
-                contentDescription = "Todas las conversaciones"
-                setOnClickListener { showAll() }
-                addView(icon(R.drawable.ic_list, look.ink, 30, null), FrameLayout.LayoutParams(look.px(30), look.px(30), Gravity.CENTER))
-            }, LinearLayout.LayoutParams(look.px(84), look.px(52)).apply { marginEnd = look.px(12) })
-            bar.addView(flat(R.drawable.ic_prev, "Anterior", -1), LinearLayout.LayoutParams(look.px(170), look.px(52)))
-            val dots = row(Gravity.CENTER)
-            all.take(8).forEachIndexed { i, _ ->
-                val d = View(context).apply { background = look.round(if (i == at) Look.ORANGE else look.off, 5) }
-                dots.addView(d, LinearLayout.LayoutParams(look.px(if (i == at) 26 else 10), look.px(10)).apply { marginStart = look.px(4); marginEnd = look.px(4) })
-            }
-            bar.addView(dots, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            bar.addView(flat(R.drawable.ic_next, "Siguiente", 1), LinearLayout.LayoutParams(look.px(170), look.px(52)))
-            right.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
+        // Several conversations: a low bar at the bottom, and a sideways swipe on the words does the same. The bar is
+        // drawn again when a message of another conversation arrives, without leaving this one.
+        fun go(by: Int) {
+            val all = Inbox.all
+            if (all.none { it.key != key }) return
+            val at = all.indexOfFirst { it.key == key }
+            val next = all[((at + by) % all.size + all.size) % all.size].key
+            textBox.animate().translationX(-by * look.px(80).toFloat()).alpha(0f).setDuration(140)
+                .withEndAction { showRead(next, fade = true) }.start()
+        }
+        val nav = FrameLayout(context)
+        right.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        refreshNav = { fillNav(nav, key, ::go) }
+        fillNav(nav, key, ::go)
 
-            val far = look.px(110)
-            var sx = 0f
-            var sy = 0f
-            scroll.setOnTouchListener { _, e ->
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = e.rawX - sx
-                        if (abs(dx) > abs(e.rawY - sy) * 1.5f) textBox.translationX = dx * 0.5f
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        val dx = e.rawX - sx
-                        val swiped = e.actionMasked == MotionEvent.ACTION_UP && abs(dx) > far && abs(dx) > abs(e.rawY - sy) * 1.5f
-                        // To the left shows the next one, to the right the one before, like turning pages.
-                        if (swiped) go(if (dx < 0) 1 else -1) else textBox.animate().translationX(0f).setDuration(150).start()
-                    }
+        val far = look.px(110)
+        var sx = 0f
+        var sy = 0f
+        scroll.setOnTouchListener { _, e ->
+            if (Inbox.all.none { it.key != key }) return@setOnTouchListener false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - sx
+                    if (abs(dx) > abs(e.rawY - sy) * 1.5f) textBox.translationX = dx * 0.5f
                 }
-                false
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dx = e.rawX - sx
+                    val swiped = e.actionMasked == MotionEvent.ACTION_UP && abs(dx) > far && abs(dx) > abs(e.rawY - sy) * 1.5f
+                    // To the left shows the next one, to the right the one before, like turning pages.
+                    if (swiped) go(if (dx < 0) 1 else -1) else textBox.animate().translationX(0f).setDuration(150).start()
+                }
             }
+            false
         }
         body.alpha = 0f
         body.translationY = look.px(16).toFloat()
         body.animate().alpha(1f).translationY(0f).setStartDelay(if (fade) 0 else 300).setDuration(380).start()
+    }
+
+    /** Draws the bottom bar of the open window again (null when the window shows something else). */
+    private var refreshNav: (() -> Unit)? = null
+    /** A message of another conversation just came: ☰ shows who for a few seconds, and a touch opens it. */
+    private var flash: String? = null
+    private val unflash = Runnable { flash = null; refreshNav?.invoke() }
+
+    /** Another conversation got a message while this window is open: the bar shows it, this one stays. */
+    private fun arrivedElsewhere(n: Notice) {
+        if (refreshNav == null) return
+        if (!Settings.muted(n) && n.key != openKey) {
+            flash = n.key
+            main.removeCallbacks(unflash)
+            main.postDelayed(unflash, FLASH_MS)
+        }
+        refreshNav?.invoke()
+    }
+
+    /** ☰, the arrows and a dot per conversation; with only this one, nothing. */
+    private fun fillNav(nav: FrameLayout, key: String, go: (Int) -> Unit) {
+        nav.removeAllViews()
+        val all = Inbox.all
+        if (all.none { it.key != key }) return
+        val at = all.indexOfFirst { it.key == key }
+        val bar = row(Gravity.CENTER_VERTICAL)
+        fun flat(res: Int, description: String, by: Int) = FrameLayout(context).apply {
+            background = look.round(look.chip, 26, stroke = true)
+            contentDescription = description
+            setOnClickListener { go(by) }
+            addView(icon(res, look.ink, 30, null).apply { minimumWidth = 0; minimumHeight = 0 },
+                FrameLayout.LayoutParams(look.px(30), look.px(30), Gravity.CENTER))
+        }
+        // Every conversation, as a menu, left of the arrows. Just after a new message it also says who, for a few
+        // seconds; touching it then opens that conversation.
+        val news = flash?.let { k -> all.firstOrNull { it.key == k && it.key != key } }
+        val menu = row(Gravity.CENTER).apply {
+            background = if (news != null) look.round(Look.ORANGE, 26) else look.round(look.chip, 26, stroke = true)
+            setPadding(look.px(26), 0, look.px(if (news != null) 22 else 26), 0)
+            contentDescription = if (news != null) "Abrir ${news.title}" else "Todas las conversaciones"
+            setOnClickListener {
+                if (news != null) { flash = null; main.removeCallbacks(unflash); showRead(news.key, fade = true) } else showAll()
+            }
+            addView(icon(R.drawable.ic_list, if (news != null) Look.ON_ORANGE else look.ink, 30, null), LinearLayout.LayoutParams(look.px(30), look.px(30)))
+        }
+        if (news != null) {
+            val who = text(news.title.ifBlank { news.app }, 21f, Look.ON_ORANGE, bold = true).apply {
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                maxWidth = look.px(260)
+            }
+            menu.addView(who, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = look.px(10) })
+            who.alpha = 0f
+            who.translationX = -look.px(16).toFloat()
+            who.animate().alpha(1f).translationX(0f).setDuration(260).start()
+            menu.scaleX = 0.9f; menu.scaleY = 0.9f
+            menu.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(2f)).setDuration(320).start()
+        }
+        bar.addView(menu, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(52)).apply { marginEnd = look.px(12) })
+        bar.addView(flat(R.drawable.ic_prev, "Anterior", -1), LinearLayout.LayoutParams(look.px(if (news != null) 120 else 170), look.px(52)))
+        val dots = row(Gravity.CENTER)
+        all.take(8).forEachIndexed { i, it ->
+            val color = when { i == at -> Look.ORANGE; it.key == news?.key -> Look.ORANGE; else -> look.off }
+            val d = View(context).apply { background = look.round(color, 5); alpha = if (i != at && it.key == news?.key) 0.6f else 1f }
+            dots.addView(d, LinearLayout.LayoutParams(look.px(if (i == at) 26 else 10), look.px(10)).apply { marginStart = look.px(4); marginEnd = look.px(4) })
+        }
+        bar.addView(dots, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(flat(R.drawable.ic_next, "Siguiente", 1), LinearLayout.LayoutParams(look.px(if (news != null) 120 else 170), look.px(52)))
+        nav.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
     }
 
     // ---------------------------------------------------------------- the whole conversation, read aloud

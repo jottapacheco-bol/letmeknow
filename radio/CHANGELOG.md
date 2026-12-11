@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.25
+
+- Con una conversación abierta, si llega un mensaje de otra, la barra de abajo se actualiza sola (sus puntitos y las flechas), sin cambiar la conversación que está leyendo.
+- Ese momento, ☰ se pone naranja y dice el nombre de quien escribió por 5 segundos; si lo toca, abre esa conversación. Después vuelve a ser ☰ (todas las conversaciones).
+
 ## 1.0.24
 
 - Ventana nueva (dibujo 23): arriba a la derecha «En el teléfono», A−, A+, el engranaje y una X grande y gruesa en un círculo gris claro.
