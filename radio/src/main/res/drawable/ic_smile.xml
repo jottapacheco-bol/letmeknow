@@ -1,39 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawn on a 24 grid with round strokes; colored in code. -->
+<!-- Drawn on a 24 grid with round strokes; colored in code. The face uses the whole grid like the other icons,
+     with a heavier line and bigger eyes and smile so it doesn't look smaller than its neighbours. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The face fills the whole grid; shrunk so it weighs the same as the other icons. -->
-    <group android:scaleX="0.82" android:scaleY="0.82" android:pivotX="12" android:pivotY="12">
     <path
-        android:pathData="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"
+        android:pathData="M12 22.6a10.6 10.6 0 1 0 0-21.2 10.6 10.6 0 0 0 0 21.2z"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.7"
+        android:strokeWidth="2.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M8 14s1.5 2 4 2 4-2 4-2"
+        android:pathData="M7.2 13.6s1.8 3 4.8 3 4.8-3 4.8-3"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.7"
+        android:strokeWidth="2.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M9 9h0.01"
+        android:pathData="M8.6 8.8h0.01"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.7"
+        android:strokeWidth="3.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M15 9h0.01"
+        android:pathData="M15.4 8.8h0.01"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.7"
+        android:strokeWidth="3.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
-    </group>
 </vector>
