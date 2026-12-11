@@ -1,5 +1,15 @@
 # LetMeKnow del radio
 
+## 1.0.26
+
+- «Leer desde aquí» ahora dice «En voz alta» (cabe en una línea).
+- Más animaciones en la ventana:
+  - Los botones de arriba (En el teléfono, A−, A+, engranaje, X) entran uno tras otro.
+  - Cada botón se hunde un poco al tocarlo.
+  - El nombre de quien escribió se abre desde ☰ hacia la derecha y se vuelve a cerrar a los 5 segundos.
+  - El puntito de la conversación nueva aparece con un rebote.
+  - Si llega una segunda conversación, la barra de abajo sube desde abajo.
+
 ## 1.0.25
 
 - Con una conversación abierta, si llega un mensaje de otra, la barra de abajo se actualiza sola (sus puntitos y las flechas), sin cambiar la conversación que está leyendo.

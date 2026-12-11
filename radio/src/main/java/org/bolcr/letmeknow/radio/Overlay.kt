@@ -851,6 +851,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     fun closePanel(animated: Boolean = true) {
         val root = panel ?: return
         refreshNav = null
+        headerShown = false
         main.post { releaseLater() }
         home?.let { runCatching { context.unregisterReceiver(it) } }
         home = null
@@ -935,7 +936,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             v.translationX = -look.px(24).toFloat()
             v.animate().alpha(1f).translationX(0f).setStartDelay(i * 60L).setDuration(300).start()
         }
-        val listen = action(R.drawable.ic_speaker, "Leer desde aquí", Look.ORANGE, Look.ON_ORANGE, size = size) {
+        val listen = action(R.drawable.ic_speaker, "En voz alta", Look.ORANGE, Look.ON_ORANGE, size = size) {
             if (chain.isNotEmpty() || speaker.speaking) { stopChain(); speaker.stop(); next() } else readFromHere()
         }
         place(listen, 0)
@@ -1058,8 +1059,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         val nav = FrameLayout(context)
         right.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        refreshNav = { fillNav(nav, key, ::go) }
         fillNav(nav, key, ::go)
+        refreshNav = { fillNav(nav, key, ::go) }
 
         val far = look.px(110)
         var sx = 0f
@@ -1090,7 +1091,34 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private var refreshNav: (() -> Unit)? = null
     /** A message of another conversation just came: ☰ shows who for a few seconds, and a touch opens it. */
     private var flash: String? = null
-    private val unflash = Runnable { flash = null; refreshNav?.invoke() }
+    private val unflash = Runnable {
+        val who = flashName
+        if (who == null || !who.isAttachedToWindow) { flash = null; refreshNav?.invoke(); return@Runnable }
+        // The name closes back into ☰ before the button turns gray again.
+        val lp = who.layoutParams
+        val from = who.width
+        ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = 300
+            interpolator = DecelerateInterpolator(1.4f)
+            addUpdateListener {
+                val k = it.animatedValue as Float
+                lp.width = (from * k).toInt()
+                who.alpha = k
+                who.requestLayout()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { flash = null; refreshNav?.invoke() }
+            })
+            start()
+        }
+    }
+    /** The name shown now on ☰, and which conversation already had its opening animation. */
+    private var flashName: View? = null
+    private var flashGrown: String? = null
+    /** The window's buttons already came in (they don't come in again when the window is redrawn). */
+    private var headerShown = false
+    /** How many conversations the bar showed, to animate a new dot or the bar appearing. */
+    private var navCount = 0
 
     /** Another conversation got a message while this window is open: the bar shows it, this one stays. */
     private fun arrivedElsewhere(n: Notice) {
@@ -1107,13 +1135,15 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private fun fillNav(nav: FrameLayout, key: String, go: (Int) -> Unit) {
         nav.removeAllViews()
         val all = Inbox.all
-        if (all.none { it.key != key }) return
+        val before = navCount
+        navCount = all.size
+        if (all.none { it.key != key }) { navCount = 0; return }
         val at = all.indexOfFirst { it.key == key }
         val bar = row(Gravity.CENTER_VERTICAL)
         fun flat(res: Int, description: String, by: Int) = FrameLayout(context).apply {
             background = look.round(look.chip, 26, stroke = true)
             contentDescription = description
-            setOnClickListener { go(by) }
+            setOnClickListener { pressed(this); go(by) }
             addView(icon(res, look.ink, 30, null).apply { minimumWidth = 0; minimumHeight = 0 },
                 FrameLayout.LayoutParams(look.px(30), look.px(30), Gravity.CENTER))
         }
@@ -1125,6 +1155,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             setPadding(look.px(26), 0, look.px(if (news != null) 22 else 26), 0)
             contentDescription = if (news != null) "Abrir ${news.title}" else "Todas las conversaciones"
             setOnClickListener {
+                pressed(this)
                 if (news != null) { flash = null; main.removeCallbacks(unflash); showRead(news.key, fade = true) } else showAll()
             }
             addView(icon(R.drawable.ic_list, if (news != null) Look.ON_ORANGE else look.ink, 30, null), LinearLayout.LayoutParams(look.px(30), look.px(30)))
@@ -1135,12 +1166,36 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 ellipsize = TextUtils.TruncateAt.END
                 maxWidth = look.px(260)
             }
-            menu.addView(who, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = look.px(10) })
-            who.alpha = 0f
-            who.translationX = -look.px(16).toFloat()
-            who.animate().alpha(1f).translationX(0f).setDuration(260).start()
-            menu.scaleX = 0.9f; menu.scaleY = 0.9f
-            menu.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(2f)).setDuration(320).start()
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = look.px(10) }
+            menu.addView(who, lp)
+            flashName = who
+            if (flashGrown != news.key) {
+                // The name opens to the right, out of ☰, and the button turns orange.
+                flashGrown = news.key
+                who.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                val full = who.measuredWidth.coerceAtMost(look.px(260))
+                lp.width = 0
+                who.alpha = 0f
+                ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 380
+                    interpolator = DecelerateInterpolator(1.6f)
+                    addUpdateListener {
+                        val k = it.animatedValue as Float
+                        lp.width = (full * k).toInt()
+                        who.alpha = k
+                        who.requestLayout()
+                    }
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(a: android.animation.Animator) { lp.width = ViewGroup.LayoutParams.WRAP_CONTENT; who.requestLayout() }
+                    })
+                    start()
+                }
+                menu.scaleX = 0.9f; menu.scaleY = 0.9f
+                menu.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(2f)).setDuration(320).start()
+            }
+        } else {
+            flashName = null
+            flashGrown = null
         }
         bar.addView(menu, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(52)).apply { marginEnd = look.px(12) })
         bar.addView(flat(R.drawable.ic_prev, "Anterior", -1), LinearLayout.LayoutParams(look.px(if (news != null) 120 else 170), look.px(52)))
@@ -1149,10 +1204,21 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val color = when { i == at -> Look.ORANGE; it.key == news?.key -> Look.ORANGE; else -> look.off }
             val d = View(context).apply { background = look.round(color, 5); alpha = if (i != at && it.key == news?.key) 0.6f else 1f }
             dots.addView(d, LinearLayout.LayoutParams(look.px(if (i == at) 26 else 10), look.px(10)).apply { marginStart = look.px(4); marginEnd = look.px(4) })
+            // The new conversation's dot pops in.
+            if (before in 1 until all.size && it.key == news?.key) {
+                d.scaleX = 0f; d.scaleY = 0f
+                d.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(3f)).setDuration(360).start()
+            }
         }
         bar.addView(dots, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(flat(R.drawable.ic_next, "Siguiente", 1), LinearLayout.LayoutParams(look.px(if (news != null) 120 else 170), look.px(52)))
         nav.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
+        // A second conversation came while reading the only one: the bar rises from below.
+        if (before == 0 && refreshNav != null && nav.isAttachedToWindow) {
+            bar.alpha = 0f
+            bar.translationY = look.px(30).toFloat()
+            bar.animate().alpha(1f).translationY(0f).setDuration(320).setInterpolator(DecelerateInterpolator(1.6f)).start()
+        }
     }
 
     // ---------------------------------------------------------------- the whole conversation, read aloud
@@ -1285,9 +1351,20 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             h.addView(FrameLayout(context).apply {
                 background = look.round(android.graphics.Color.argb(70, 255, 255, 255), 38)
                 contentDescription = "Cerrar"
-                setOnClickListener { closePanel() }
+                setOnClickListener { v -> pressed(v); main.postDelayed({ closePanel() }, 120) }
                 addView(icon(R.drawable.ic_close_bold, android.graphics.Color.WHITE, 44, null), FrameLayout.LayoutParams(look.px(44), look.px(44), Gravity.CENTER))
             }, LinearLayout.LayoutParams(x, x).apply { marginStart = look.px(12) })
+            // The buttons on the right come in one after the other, the X last.
+            if (!headerShown) {
+                headerShown = true
+                val first = h.childCount - 5
+                for (i in first until h.childCount) {
+                    val b = h.getChildAt(i)
+                    b.alpha = 0f
+                    b.translationX = look.px(24).toFloat()
+                    b.animate().alpha(1f).translationX(0f).setStartDelay((i - first) * 50L).setDuration(280).start()
+                }
+            }
             return h
         } else if (all.size > 1) {
             smallAt(small(R.drawable.ic_prev, "Anterior") { showRead(all[(at - 1 + all.size) % all.size].key, fade = true) })
@@ -2175,10 +2252,17 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         return col
     }
 
+    /** A touched button sinks a little and comes back, so the finger feels it. */
+    private fun pressed(v: View) {
+        v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(80).withEndAction {
+            v.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(2f)).setDuration(180).start()
+        }.start()
+    }
+
     private fun smallText(words: String, description: String, onClick: () -> Unit) = FrameLayout(context).apply {
         background = look.round(look.chip, 32, stroke = true)
         contentDescription = description
-        setOnClickListener { onClick() }
+        setOnClickListener { pressed(this); onClick() }
         addView(text(words, 22f, look.ink, bold = true).apply { gravity = Gravity.CENTER; includeFontPadding = false },
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layoutParams = LinearLayout.LayoutParams(look.px(64), look.px(64))
@@ -2188,7 +2272,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         background = if (tint != null) look.round(android.graphics.Color.argb(40, android.graphics.Color.red(tint), android.graphics.Color.green(tint), android.graphics.Color.blue(tint)), 32)
             else look.round(look.chip, 32, stroke = true)
         contentDescription = description
-        setOnClickListener { onClick() }
+        setOnClickListener { pressed(this); onClick() }
         addView(icon(res, tint ?: look.ink, 28, null), FrameLayout.LayoutParams(look.px(28), look.px(28), Gravity.CENTER))
         layoutParams = LinearLayout.LayoutParams(look.px(64), look.px(64))
     }
