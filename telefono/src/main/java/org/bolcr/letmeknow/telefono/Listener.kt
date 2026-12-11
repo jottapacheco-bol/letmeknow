@@ -31,14 +31,16 @@ class Listener : NotificationListenerService() {
 
     /** The phone was unlocked: the radio is told, and if it has a conversation open it presses «En el teléfono»
      *  (which opens it here). USER_PRESENT is the usual sign, but when Samsung's Smart Lock keeps the phone unlocked
-     *  the screen may just turn on with no lock screen to pass, so SCREEN_ON counts too when the keyguard is already
-     *  gone. It waits a moment, so the opening isn't lost while the lock screen is still going away. */
+     *  the phone never sends it (the lock screen is passed without a PIN), so SCREEN_ON counts too when no PIN or
+     *  fingerprint is needed. It waits a moment, so the opening isn't lost while the lock screen is still going away. */
     private val unlocked = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
             val present = i.action == android.content.Intent.ACTION_USER_PRESENT
             val guard = getSystemService(android.app.KeyguardManager::class.java)
-            if (!present && guard?.isKeyguardLocked == true) return
-            val sign = if (present) "desbloqueo" else "pantalla encendida sin bloqueo"
+            // Screen on: it counts when the phone asks for no PIN or fingerprint now (Samsung's Smart Lock keeps it
+            // trusted while it is with its owner), even if the lock screen is still drawn for a moment.
+            if (!present && guard?.isDeviceLocked == true) return note("pantalla encendida", "pide clave, se espera el desbloqueo")
+            val sign = if (present) "desbloqueo" else "pantalla encendida sin clave"
             if (!Choices.openOnUnlock(c)) return note(sign, "apagado en el ajuste")
             if (Server.radio == null) return note(sign, "el radio no estaba conectado")
             later.removeCallbacksAndMessages(null)

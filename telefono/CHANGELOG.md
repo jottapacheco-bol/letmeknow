@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.13
+
+- Encender la pantalla cuenta como desbloquear cuando el teléfono no pide clave en ese momento (Smart Lock): el radio abre la conversación en el teléfono.
+
 ## 1.0.12
 
 - Debajo del ajuste de desbloquear se ve qué pasó con el último desbloqueo (para encontrar por qué no abre la conversación).
