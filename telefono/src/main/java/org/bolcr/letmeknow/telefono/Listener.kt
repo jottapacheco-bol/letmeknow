@@ -70,7 +70,9 @@ class Listener : NotificationListenerService() {
             // Only the system sends it; it can't be in the manifest, it has to be asked for while running.
             val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT).apply { addAction(android.content.Intent.ACTION_SCREEN_ON) }
             runCatching {
-                if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlocked, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+                // EXPORTED: USER_PRESENT is sent by the lock screen (SystemUI), not by "android" itself, and a NOT_EXPORTED
+                // receiver never gets it. Both actions are protected: no other app can send them.
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlocked, filter, android.content.Context.RECEIVER_EXPORTED)
                 else registerReceiver(unlocked, filter)
             }
                 .onSuccess { listening = true }

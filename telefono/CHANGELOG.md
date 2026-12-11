@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.14
+
+- Ahora sí se entera cuando el teléfono se desbloquea: el aviso lo manda la pantalla de bloqueo de Samsung y antes no se aceptaba.
+
 ## 1.0.13
 
 - Encender la pantalla cuenta como desbloquear cuando el teléfono no pide clave en ese momento (Smart Lock): el radio abre la conversación en el teléfono.
