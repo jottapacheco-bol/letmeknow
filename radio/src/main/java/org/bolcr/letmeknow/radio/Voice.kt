@@ -98,7 +98,7 @@ class Speaker(context: Context) {
         }.apply { isDaemon = true }.start()
     }
 
-    // Like the navigation's voice; the music pauses while it reads ([Focus]).
+    // Like the navigation's voice; the music goes down while it reads ([Focus]).
     private val voiceAttributes = Focus.attributes
 
     private fun play(file: java.io.File, mine: Int, text: String, again: Boolean = false): Boolean {
