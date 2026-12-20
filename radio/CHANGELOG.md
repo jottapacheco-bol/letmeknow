@@ -1,8 +1,12 @@
 # LetMeKnow del radio
 
+## 1.0.35
+
+- Prueba: LetMeKnow le pide el sonido a la app del Bluetooth antes de hablar; la música se pausa mientras habla y sigue sola cuando termina.
+
 ## 1.0.34
 
-- Cuando suena música del teléfono por Bluetooth, la voz, el sonido de llegada y los audios ahora se oyen: la música del teléfono hace una pausa mientras LetMeKnow habla y sigue sola cuando termina.
+- Prueba: LetMeKnow pide el sonido al radio antes de hablar, sonar o poner un audio, y la música baja el volumen mientras habla. Con la app del Bluetooth abierta todavía no se oía.
 
 ## 1.0.33
 
