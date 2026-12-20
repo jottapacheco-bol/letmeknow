@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.37
+
+- Prueba: mientras habla, LetMeKnow toma el sonido del radio por completo, como una app de música, y lo suelta al terminar.
+
 ## 1.0.36
 
 - Se quitan las pruebas 1.0.34 y 1.0.35: el sonido vuelve a ser como en la 1.0.33 (la música del radio baja mientras LetMeKnow habla).
