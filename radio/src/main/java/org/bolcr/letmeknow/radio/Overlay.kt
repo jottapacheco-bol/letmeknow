@@ -1636,6 +1636,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         next()
     }
 
+    init {
+        // The sound is given back to the car only when nothing of ours sounds or waits to.
+        Focus.sounding = { busy() || speaker.chiming || queue.isNotEmpty() || settling.isNotEmpty() }
+    }
+
     private fun busy(): Boolean =
         speaker.speaking || waitingAudio != null ||
             runCatching { player?.isPlaying == true || ready?.second?.isPlaying == true }.getOrDefault(false)
@@ -1658,6 +1663,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val r = ready
         if (r == null || r.first != audioId(n)) { waitingAudio = audioId(n); preload(n); return }
         speaker.stop()
+        Focus.hold(context)
         r.second.setOnCompletionListener { it.seekTo(0); main.post { next() } }
         runCatching { r.second.start() }.onFailure { main.post { next() } }
     }
@@ -1822,6 +1828,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 mp.pause(); fill.pause(); playing(false)
             } else {
                 speaker.stop()
+                Focus.hold(context)
                 mp.start()
                 if (fill.isPaused) fill.resume() else fill.start()
                 playing(true)

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.34
+
+- Cuando suena música del teléfono por Bluetooth, la voz, el sonido de llegada y los audios ahora se oyen: la música del teléfono hace una pausa mientras LetMeKnow habla y sigue sola cuando termina.
+
 ## 1.0.33
 
 - Al dictar una respuesta, el botón «Otra vez» ahora dice «Volver a dictar».

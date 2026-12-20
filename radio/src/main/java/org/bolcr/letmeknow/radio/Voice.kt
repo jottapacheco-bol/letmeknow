@@ -85,6 +85,7 @@ class Speaker(context: Context) {
         stop()
         val mine = ++turn
         active = true
+        Focus.hold(app)
         main.post { onSpeaking(true) }
         Thread {
             val file = cloud.say(text, voice)
@@ -97,11 +98,8 @@ class Speaker(context: Context) {
         }.apply { isDaemon = true }.start()
     }
 
-    private val voiceAttributes = AudioAttributes.Builder()
-        // Like the navigation's voice: the music goes down while it reads.
-        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        .build()
+    // Like the navigation's voice; the music pauses while it reads ([Focus]).
+    private val voiceAttributes = Focus.attributes
 
     private fun play(file: java.io.File, mine: Int, text: String, again: Boolean = false): Boolean {
         val p = MediaPlayer()
@@ -195,6 +193,7 @@ class Speaker(context: Context) {
 
     /** The phone's own notification tone when it sent it (so the radio sounds like the phone); else the radio's. */
     fun chime() {
+        Focus.hold(app)
         val file = java.io.File(app.filesDir, TONE_FILE)
         if (file.length() > 0 && phoneTone(file)) return
         try {
@@ -233,6 +232,10 @@ class Speaker(context: Context) {
         tone = null
         false
     }
+
+    /** The arrival sound is still sounding. */
+    val chiming: Boolean
+        get() = runCatching { tone?.isPlaying == true || ring?.isPlaying == true }.getOrDefault(false)
 
     fun shutdown() = tts.shutdown()
 
