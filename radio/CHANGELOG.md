@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.36
+
+- Se quitan las pruebas 1.0.34 y 1.0.35: el sonido vuelve a ser como en la 1.0.33 (la música del radio baja mientras LetMeKnow habla).
+
 ## 1.0.35
 
 - Prueba: LetMeKnow le pide el sonido a la app del Bluetooth antes de hablar; la música se pausa mientras habla y sigue sola cuando termina.
