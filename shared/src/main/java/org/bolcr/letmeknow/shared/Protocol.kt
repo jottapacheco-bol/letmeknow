@@ -21,6 +21,8 @@ import java.io.ByteArrayOutputStream
  * Radio to phone: `hello`, `open` (do what touching the notification on the phone does), `reply` (answer the chat
  * with a text, dictated or quick), `ping`. Version 7: the radio says which conversation its window shows (`window`,
  * `key` empty when none); when the phone is unlocked with one shown, the phone opens it and says `opened`.
+ * Version 9: the radio sends what it says aloud (`play`, `audio` base64 and `type`) and `hush` when it stops; the
+ * phone plays it too while it sounds through Bluetooth, since the car mutes the radio's own sound in its Bluetooth app.
  */
 object Protocol {
     /** The phone listens here. */
@@ -28,7 +30,7 @@ object Protocol {
     /** How the phone is announced on the network (NSD / mDNS). */
     const val SERVICE_TYPE = "_letmeknow._tcp."
     const val SERVICE_NAME = "LetMeKnow"
-    const val VERSION = 8
+    const val VERSION = 9
 
     /** The radio pings this often, and gives up on a connection that said nothing for [SILENT_MS]. */
     const val PING_MS = 10_000L
@@ -46,6 +48,10 @@ object Protocol {
     const val MARK_READ = "markread"
     /** Phone to radio: the phone was just unlocked; the radio presses «En el teléfono» if a conversation is open (version 8). */
     const val UNLOCKED = "unlocked"
+    /** Radio to phone: play this too (`audio`, base64; `type`), in case the car is on its Bluetooth app (version 9). */
+    const val PLAY = "play"
+    /** Radio to phone: stop what [PLAY] started (version 9). */
+    const val HUSH = "hush"
     const val PING = "ping"
     const val PONG = "pong"
 

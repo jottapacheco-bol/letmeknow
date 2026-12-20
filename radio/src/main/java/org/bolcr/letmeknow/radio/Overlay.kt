@@ -1637,9 +1637,18 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     init {
-        // The sound is given back to the car only when nothing of ours sounds or waits to.
-        Focus.sounding = { busy() || speaker.chiming || queue.isNotEmpty() || settling.isNotEmpty() }
+        speaker.echo = { bytes -> echo(bytes, "audio/mpeg") }
+        speaker.hush = { hush() }
     }
+
+    /**
+     * The phone plays it too: with the car's Bluetooth app open the radio's own sound is muted, and then the phone's,
+     * through the car, is the one heard.
+     */
+    private fun echo(bytes: ByteArray, type: String) =
+        send(Protocol.message(Protocol.PLAY) { put("audio", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)).put("type", type) })
+
+    private fun hush() = send(Protocol.message(Protocol.HUSH))
 
     private fun busy(): Boolean =
         speaker.speaking || waitingAudio != null ||
@@ -1663,9 +1672,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val r = ready
         if (r == null || r.first != audioId(n)) { waitingAudio = audioId(n); preload(n); return }
         speaker.stop()
-        Focus.hold(context)
         r.second.setOnCompletionListener { it.seekTo(0); main.post { next() } }
-        runCatching { r.second.start() }.onFailure { main.post { next() } }
+        runCatching { r.second.start() }.onSuccess { n.audio?.let { echo(it, n.audioType) } }.onFailure { main.post { next() } }
     }
 
     /** The window closed: what waited is read now, in the order it came. */
@@ -1744,6 +1752,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         progress = null
         val mp = player ?: return
         player = null
+        if (runCatching { mp.isPlaying }.getOrDefault(false)) hush()
         val key = playerKey
         try {
             if (mp.isPlaying) mp.pause()
@@ -1826,10 +1835,12 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (player !== mp) return@setOnClickListener
             if (mp.isPlaying) {
                 mp.pause(); fill.pause(); playing(false)
+                hush()
             } else {
                 speaker.stop()
-                Focus.hold(context)
                 mp.start()
+                // The phone has no "go on from here": it starts over only from the beginning.
+                if (mp.currentPosition < 500) n.audio?.let { echo(it, n.audioType) }
                 if (fill.isPaused) fill.resume() else fill.start()
                 playing(true)
             }

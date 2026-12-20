@@ -11,6 +11,7 @@ object Choices {
     private const val APPS = "apps"
     private const val PAUSED = "paused"
     private const val OPEN_ON_UNLOCK = "open_on_unlock"
+    private const val ECHO = "echo"
     const val WORK = "@work"
     val FIRST = setOf("com.whatsapp", "com.whatsapp.w4b")
 
@@ -37,4 +38,9 @@ object Choices {
     fun openOnUnlock(c: Context): Boolean = prefs(c).getBoolean(OPEN_ON_UNLOCK, true)
 
     fun setOpenOnUnlock(c: Context, on: Boolean) = prefs(c).edit().putBoolean(OPEN_ON_UNLOCK, on).apply()
+
+    /** The phone also plays, through Bluetooth only, what the radio says aloud ([Echo]; on unless turned off). */
+    fun echo(c: Context): Boolean = prefs(c).getBoolean(ECHO, true)
+
+    fun setEcho(c: Context, on: Boolean) = prefs(c).edit().putBoolean(ECHO, on).apply()
 }

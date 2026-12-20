@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.38
+
+- Se quita la prueba 1.0.37: el radio ya no pide el sonido.
+- Lo que el radio lee en voz alta (y los audios de los mensajes) también se le manda al teléfono, que lo suena por Bluetooth. Así se oye aunque esté abierta la app del Bluetooth del radio, que apaga el sonido de las demás apps.
+
 ## 1.0.37
 
 - Prueba: mientras habla, LetMeKnow toma el sonido del radio por completo, como una app de música, y lo suelta al terminar.

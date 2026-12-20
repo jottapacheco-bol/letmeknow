@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.16
+
+- Nuevo ajuste, encendido al empezar: «Sonar también por el Bluetooth del teléfono lo que el radio lee en voz alta». Solo suena si el teléfono está conectado por Bluetooth (nunca por su propio parlante), y la música del teléfono baja mientras habla.
+
 ## 1.0.15
 
 - Solo encender la pantalla ya no abre la conversación: espera a que se quite la pantalla de bloqueo.

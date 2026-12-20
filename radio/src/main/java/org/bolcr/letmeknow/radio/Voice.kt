@@ -34,6 +34,10 @@ class Speaker(context: Context) {
     var onSpeaking: (Boolean) -> Unit = {}
     /** Told when the voice really starts sounding (after getting it from Google), so the button stops "loading". */
     var onSound: () -> Unit = {}
+    /** Given what Google's voice will say, so the phone plays it too ([Overlay] sends it; see the phone's Echo). */
+    var echo: (ByteArray) -> Unit = {}
+    /** Told when a reading is stopped, so the phone stops too. */
+    var hush: () -> Unit = {}
     /** Told when a reading ends by itself (not when stopped), so the next thing in line can sound. */
     var onIdle: () -> Unit = {}
     /** From asking Google until the last word: nothing else should start sounding meanwhile. */
@@ -85,12 +89,12 @@ class Speaker(context: Context) {
         stop()
         val mine = ++turn
         active = true
-        Focus.hold(app)
         main.post { onSpeaking(true) }
         Thread {
             val file = cloud.say(text, voice)
             main.post {
                 if (mine != turn) return@post
+                if (file != null) runCatching { file.readBytes() }.getOrNull()?.let(echo)
                 if (file != null && play(file, mine, text)) return@post
                 localRetried = false
                 local(text)
@@ -98,8 +102,11 @@ class Speaker(context: Context) {
         }.apply { isDaemon = true }.start()
     }
 
-    // Like the navigation's voice; the music pauses while it reads ([Focus]).
-    private val voiceAttributes = Focus.attributes
+    private val voiceAttributes = AudioAttributes.Builder()
+        // Like the navigation's voice: the music goes down while it reads.
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
 
     private fun play(file: java.io.File, mine: Int, text: String, again: Boolean = false): Boolean {
         val p = MediaPlayer()
@@ -164,6 +171,7 @@ class Speaker(context: Context) {
     }
 
     fun stop() {
+        if (active || player != null) hush()
         turn++
         active = false
         player?.let { runCatching { it.stop() }; runCatching { it.release() } }
@@ -193,7 +201,6 @@ class Speaker(context: Context) {
 
     /** The phone's own notification tone when it sent it (so the radio sounds like the phone); else the radio's. */
     fun chime() {
-        Focus.hold(app)
         val file = java.io.File(app.filesDir, TONE_FILE)
         if (file.length() > 0 && phoneTone(file)) return
         try {
@@ -232,10 +239,6 @@ class Speaker(context: Context) {
         tone = null
         false
     }
-
-    /** The arrival sound is still sounding. */
-    val chiming: Boolean
-        get() = runCatching { tone?.isPlaying == true || ring?.isPlaying == true }.getOrDefault(false)
 
     fun shutdown() = tts.shutdown()
 
