@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.58
+
+- Pruebas: «Servicio del radio». Se conecta con el servicio propio del radio (com.syu.ms), muestra qué fuente de sonido está puesta y deja cambiarla por número, sin abrir ninguna pantalla.
+
 ## 1.0.57
 
 - Se quita lo de la 1.0.55: la app que estaba abierta ya no se cierra y se vuelve a abrir.
