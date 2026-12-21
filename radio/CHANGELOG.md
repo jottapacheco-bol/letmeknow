@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.39
+
+- Prueba: antes de hablar, LetMeKnow pausa lo que suena en el radio (el FM o una app de música) y lo vuelve a poner cuando termina, como cuando se pausa a mano. La app del Bluetooth no se pausa: ahí la voz sale por el teléfono.
+
 ## 1.0.38
 
 - Se quita la prueba 1.0.37: el radio ya no pide el sonido.

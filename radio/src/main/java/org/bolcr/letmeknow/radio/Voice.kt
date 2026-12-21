@@ -89,6 +89,7 @@ class Speaker(context: Context) {
         stop()
         val mine = ++turn
         active = true
+        Quiet.hold(app)
         main.post { onSpeaking(true) }
         Thread {
             val file = cloud.say(text, voice)
@@ -201,6 +202,7 @@ class Speaker(context: Context) {
 
     /** The phone's own notification tone when it sent it (so the radio sounds like the phone); else the radio's. */
     fun chime() {
+        Quiet.hold(app)
         val file = java.io.File(app.filesDir, TONE_FILE)
         if (file.length() > 0 && phoneTone(file)) return
         try {
@@ -239,6 +241,10 @@ class Speaker(context: Context) {
         tone = null
         false
     }
+
+    /** The arrival sound is still sounding. */
+    val chiming: Boolean
+        get() = runCatching { tone?.isPlaying == true || ring?.isPlaying == true }.getOrDefault(false)
 
     fun shutdown() = tts.shutdown()
 
