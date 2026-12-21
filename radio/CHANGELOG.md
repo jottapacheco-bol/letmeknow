@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.54
+
+- Pruebas: botón «▶ Volver a poner el FM» debajo de «Sonar encima del FM»; pone el FM y el panel vuelve solo.
+
 ## 1.0.53
 
 - Pruebas en los Ajustes del radio: «Sonar encima del FM», un botón por cada tipo de sonido de Android (navegación, alarma, llamada, timbre, notificación, asistente, accesibilidad, sistema, música…). Cada uno dice «Prueba N» sin pausar el FM, para saber cuáles se oyen encima.

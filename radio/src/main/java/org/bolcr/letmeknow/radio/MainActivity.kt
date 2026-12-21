@@ -375,6 +375,22 @@ class MainActivity : Activity() {
             }.toTypedArray())
         }
         box.addView(heard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+        // Plays the FM again between tests: pressing the widget sends the radio to its own screen, so this one comes
+        // back on top a moment later.
+        line("▶ Volver a poner el FM" to {
+            if (FmWidget.playing() == true) "El FM ya está sonando."
+            else if (!FmWidget.press()) "No encontré el botón del FM."
+            else {
+                val app = applicationContext
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    runCatching {
+                        app.startActivity(Intent(app, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    }
+                }, 1_500)
+                "FM puesto."
+            }
+        })
         box.addView(row().apply {
             addView(text("Qué suena ahora", 20f, look.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(pill("Ver", look.chip, look.ink) { playing.text = lab.sessions() })
