@@ -308,7 +308,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
-    /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again. */
+    /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again or a window opens. */
     private var spread = false
 
     private fun gather() {
@@ -852,6 +852,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun openPanel(key: String) {
         if (!allowed()) return
+        // Compact mode: leaving the window always comes back to the bell alone.
+        spread = false
         createPanel()
         showRead(key, fade = false)
     }
@@ -859,6 +861,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** «+6»: the window with every conversation, to choose one. */
     fun openAll() {
         if (!allowed()) return
+        // Compact mode: leaving the window always comes back to the bell alone.
+        spread = false
         createPanel()
         showAll()
     }
