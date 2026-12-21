@@ -24,6 +24,8 @@ object Syu {
     private const val CALLBACK = "com.syu.ipc.IModuleCallback"
     /** The main module: its update 0 is the sound source in use, its cmd 0 switches it (0 = none). */
     const val MAIN = 0
+    /** The source the radio switches to by itself when an Android app (ours too) plays sound. */
+    const val ANDROID = 10
     private val NOISE = setOf(77, 138, 146)
 
     private val main = Handler(Looper.getMainLooper())

@@ -252,15 +252,15 @@ object FmWidget {
         quietChecks = 0
         if (holding) return
         val s = Syu.source
-        if (Syu.ready && s != null && s != 0 && Syu.setSource(0)) {
+        if (Syu.ready && s != null && s != 0 && s != Syu.ANDROID && Syu.setSource(0)) {
             mutedFrom = s
             holding = true
             readyAt = SystemClock.uptimeMillis() + MAX_WAIT_MS
             main.postDelayed(::check, MAX_WAIT_MS + CHECK_MS)
             return
         }
-        // The service says nothing plays: nothing to quiet.
-        if (Syu.ready && s == 0) return
+        // The service says nothing plays, or only Android (whose sound mixes with ours): nothing to quiet.
+        if (Syu.ready && (s == 0 || s == Syu.ANDROID)) return
         if (view == null) start(c)
         if (playing() != true || !press()) return
         holding = true
@@ -309,8 +309,9 @@ object FmWidget {
         quietChecks = if (runCatching { sounding() }.getOrDefault(false)) 0 else quietChecks + 1
         if (quietChecks < QUIET_CHECKS) { main.postDelayed(::check, CHECK_MS); return }
         holding = false
-        // The source back, only if it is still none (the pastor may have chosen another one meanwhile).
-        mutedFrom?.let { from -> if (Syu.source == 0) Syu.setSource(from) }
+        // The source back, only if it is still none, or Android's own (our sound itself makes the radio switch to
+        // it): any other one, the pastor chose meanwhile.
+        mutedFrom?.let { from -> if (Syu.source == 0 || Syu.source == Syu.ANDROID) Syu.setSource(from) }
         mutedFrom = null
         // Only if it is still paused: the pastor may have played it, or changed to the Bluetooth, meanwhile.
         if (pausedByUs && playing() == false) press()

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.66
+
+- El FM vuelve después de que LetMeKnow habla: al sonar, el radio cambiaba solo a la fuente de Android (10) y por eso no se devolvía el FM.
+
 ## 1.0.65
 
 - Pruebas, «Servicio del radio»: «Buscar la lista de Maps y Waze» lee (sin cambiar nada) los programas propios del radio y muestra dónde nombran a las apps de navegación.
