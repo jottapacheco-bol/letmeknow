@@ -59,8 +59,6 @@ class MediaWatch : NotificationListenerService() {
                     }
                 }
             }
-            // A video already paused while we spoke stays paused until the window closes.
-            paused += Quiet.handOver { isVideo(it.packageName) }
         }
 
         /** The window closed: what was paused plays again. */

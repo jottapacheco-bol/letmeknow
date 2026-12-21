@@ -67,9 +67,9 @@
             </intent-filter>
         </activity>
 
-        <!-- Test: invisible, at the front only while it speaks (panel of the radio's screen). -->
+        <!-- Invisible, at the front only while something of ours sounds, so the radio gives us the speakers. -->
         <activity
-            android:name=".FrontVoice"
+            android:name=".FrontScreen"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"

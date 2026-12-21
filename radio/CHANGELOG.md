@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.43
+
+- Con el FM sonando, LetMeKnow ahora se oye. Antes de sonar, pone al frente una pantalla suya invisible, y el radio le da el sonido; espera un momento a que el radio cambie, así no se corta. Cuando todo queda en silencio, la pantalla se va y vuelve lo que estaba antes, con su sonido.
+- Ya no intenta pausar las apps (no servía con el FM). Se quitan los botones 6 y 7 del panel de pruebas.
+
 ## 1.0.42
 
 - Panel de pruebas: «6. Hablar en 5 s» (habla sin abrir nada) y «7. Completa en 5 s» (se pone al frente sin verse, habla y vuelve a abrir el radio).

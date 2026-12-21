@@ -361,13 +361,6 @@ class MainActivity : Activity() {
         line("3. Tecla play/pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pausa") })
         line("4. Tomar el sonido" to { lab.takeSound() }, "4. Soltarlo" to { lab.release() })
         line("5. Abrir Bluetooth" to { lab.openBluetooth() }, "5. Abrir radio" to { lab.openRadio() })
-        line("6. Hablar en 5 s" to {
-            playing.postDelayed({ lab.speak { result.text = it } }, 5_000)
-            "En 5 s habla, sin abrir nada. Vaya ya al FM."
-        }, "7. Completa en 5 s" to {
-            playing.postDelayed({ startActivity(Intent(this, FrontVoice::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, 5_000)
-            "En 5 s se pone al frente sin verse, habla y vuelve a abrir el radio. Vaya ya al FM."
-        })
         box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(16) })
         box.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
