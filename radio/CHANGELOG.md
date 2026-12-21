@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.50
+
+- El primer sonido después de un rato callado ya no pierde el inicio: antes va un silencio corto (0,3 s) que despierta la salida de sonido del radio. Los mensajes seguidos no esperan nada extra.
+
 ## 1.0.49
 
 - Si se abrió la app del Bluetooth después de que el widget del radio mostró ⏸, LetMeKnow sabe que el FM ya no suena y no lo toca (el widget no se actualiza hasta que aparece la pantalla de inicio). Necesita el permiso nuevo «Saber si abrió la app del Bluetooth» (Acceso al uso), en la pantalla de LetMeKnow del radio.
