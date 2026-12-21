@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-- El radio ya baja la música del Bluetooth él solo, así que «Decir también por el teléfono» (el eco) viene apagado. Queda como respaldo en los ajustes.
+- El radio ya baja la música del Bluetooth él solo, así que «Sonar también por el Bluetooth del teléfono…» viene apagado. Queda como respaldo.
 
 ## 1.0.18
 
