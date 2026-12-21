@@ -155,6 +155,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             return
         }
         val root = bubbles ?: createBubbles()
+        // Compact mode: the bell already on screen opens in place for a new message, instead of coming in again.
+        val bellShown = root.visibility == View.VISIBLE && root.childCount > 0 && root.getChildAt(0).tag == COMPACT
         root.visibility = View.VISIBLE
         root.removeAllViews()
         rowOf.clear()
@@ -179,7 +181,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
             first = false
             if (!spread) {
-                if (newest.key == arrived?.key) enter(bell)
+                if (newest.key == arrived?.key) {
+                    if (bellShown) {
+                        // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
+                        fold(bell as ViewGroup, animated = false)
+                        bell.post { if (bell.isAttachedToWindow) { unfold(newest.key, bell); popBell() } }
+                    } else enter(bell)
+                }
                 return
             }
         }
@@ -311,20 +319,61 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again or a window opens. */
     private var spread = false
 
+    /** While the bubbles fly back into the bell: a second touch waits. */
+    private var gathering = false
+
+    /** The bubbles that came out fly up into the bell, shrinking and fading one after the other, then it is alone. */
     private fun gather() {
+        if (gathering) return
         spread = false
-        refreshBubbles(null)
+        val root = bubbles
+        val bell = root?.getChildAt(0)
+        if (root == null || bell == null || root.childCount < 2) { refreshBubbles(null); return }
+        gathering = true
+        val last = root.childCount - 1
+        for (i in last downTo 1) {
+            val v = root.getChildAt(i)
+            v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
+            v.animate()
+                .translationY((bell.top - v.top).toFloat())
+                .scaleX(0.3f).scaleY(0.3f).alpha(0f)
+                .setStartDelay((last - i) * 60L)
+                .setDuration(320)
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
+                .withEndAction { if (i == 1) { gathering = false; refreshBubbles(null); popBell() } }
+                .start()
+        }
+    }
+
+    /** The bell swallows them: it bounces a little, its number too. */
+    private fun popBell() {
+        val bell = bubbles?.getChildAt(0) ?: return
+        ObjectAnimator.ofPropertyValuesHolder(bell,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f, 1f)).apply {
+            duration = 360
+            interpolator = OvershootInterpolator(2f)
+            start()
+        }
     }
 
     private fun spreadOut() {
         spread = true
         refreshBubbles(null)
-        // They come out one after the other, from the edge; the bell stays.
-        (bubbles ?: return).let { root ->
+        popBell()
+        // They come out one after the other from under the bell, growing as they drop to their places.
+        val root = bubbles ?: return
+        for (i in 1 until root.childCount) root.getChildAt(i).alpha = 0f
+        root.post {
+            val bell = root.getChildAt(0) ?: return@post
             for (i in 1 until root.childCount) {
                 val v = root.getChildAt(i)
-                v.alpha = 0f
-                main.postDelayed({ enter(v) }, i * 70L)
+                v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
+                v.translationY = (bell.top - v.top).toFloat()
+                v.scaleX = 0.3f; v.scaleY = 0.3f
+                v.animate().translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
+                    .setStartDelay((i - 1) * 70L).setDuration(460)
+                    .setInterpolator(OvershootInterpolator(1.2f)).start()
             }
         }
     }
@@ -447,7 +496,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         v.alpha = 0f
         v.animate().translationX(0f).scaleX(1f).scaleY(1f).alpha(1f)
             .setDuration(600).setInterpolator(OvershootInterpolator(1.4f)).start()
-        val badge = (v as? ViewGroup)?.getChildAt(2) ?: return
+        val row = v as? ViewGroup ?: return
+        // Compact mode's bubble shows only the small number, on the photo.
+        val badge = if (row.tag == COMPACT) (row.getChildAt(0) as ViewGroup).let { it.getChildAt(it.childCount - 1) } else row.getChildAt(2) ?: return
         ObjectAnimator.ofPropertyValuesHolder(badge,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.25f, 1f),
             PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.25f, 1f)).apply {
