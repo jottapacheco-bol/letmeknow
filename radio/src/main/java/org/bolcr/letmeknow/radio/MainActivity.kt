@@ -397,7 +397,7 @@ class MainActivity : Activity() {
         // The radio's own service (com.syu.ms): switching the sound source there, with no screen opened.
         box.addView(text("Servicio del radio", 20f, look.ink, true),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
-        box.addView(text("Conecte con el FM sonando y anote qué número sale en [0]. Luego pruebe otros números.", 18f, look.soft, false))
+        box.addView(text("Conecte con el FM sonando. Borre el registro, haga hablar a Google Maps y vea qué cambia.", 18f, look.soft, false))
         val syuLog = text("", 18f, look.ink, false)
         SyuLab.onLog = { syuLog.text = it }
         val number = EditText(this).apply {
@@ -409,7 +409,8 @@ class MainActivity : Activity() {
             isSingleLine = true
         }
         var before: Int? = null
-        line("Conectar" to { syuLog.text = SyuLab.connect(this); result.text.toString() })
+        line("Conectar" to { syuLog.text = SyuLab.connect(this); result.text.toString() },
+            "Borrar registro" to { SyuLab.clear(); result.text.toString() })
         box.addView(number, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         line("Fuente = número" to {
             val n = number.text.toString().toIntOrNull()

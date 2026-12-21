@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.59
+
+- Pruebas, «Servicio del radio»: la fuente actual siempre arriba, solo se anotan los datos que cambian, y botón «Borrar registro».
+
 ## 1.0.58
 
 - Pruebas: «Servicio del radio». Se conecta con el servicio propio del radio (com.syu.ms), muestra qué fuente de sonido está puesta y deja cambiarla por número, sin abrir ninguna pantalla.

@@ -36,13 +36,21 @@ object SyuLab {
     var source: Int? = null
         private set
 
+    /** The last value seen of each update, so only changes are written down. */
+    private val seen = HashMap<String, String>()
+
     private fun note(s: String) {
         main.post {
             log.addLast(s)
-            while (log.size > 14) log.removeFirst()
-            onLog(log.joinToString("\n"))
+            while (log.size > 16) log.removeFirst()
+            show()
         }
     }
+
+    private fun show() = onLog("Fuente ahora [0]: ${source ?: "?"}\n" + log.joinToString("\n"))
+
+    /** Empties the list (what was already seen stays known, so only new changes show up). */
+    fun clear() { log.clear(); show() }
 
     /** Binds the service and starts listening to the main module. */
     fun connect(c: Context): String {
@@ -51,7 +59,7 @@ object SyuLab {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 toolkit = service
                 note("Conectado: ${runCatching { service?.interfaceDescriptor }.getOrNull()}")
-                listen(MAIN, 0 until 40)
+                listen(MAIN, 0 until 200)
             }
             override fun onServiceDisconnected(name: ComponentName?) {
                 toolkit = null
@@ -90,7 +98,14 @@ object SyuLab {
                 val flts = data.createFloatArray()
                 val strs = data.createStringArray()
                 if (what == 0 && ints != null && ints.isNotEmpty()) source = ints[0]
-                note("[$what] " + listOfNotNull(ints?.joinToString(), flts?.joinToString(), strs?.joinToString()).joinToString(" | "))
+                val value = listOfNotNull(ints?.joinToString(), flts?.joinToString(), strs?.joinToString()).joinToString(" | ")
+                // The app list ([39]) and the like come one by one: keyed by their name, so each shows once.
+                val key = if (strs?.isNotEmpty() == true && what == 39) "$what/${strs[0]}" else "$what"
+                if (seen[key] != value) {
+                    val first = seen[key] == null
+                    seen[key] = value
+                    if (!(what == 39 && first)) note("[$what] $value")
+                }
             }
             return true
         }
