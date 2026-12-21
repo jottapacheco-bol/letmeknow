@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.17
+
+- Lo que suena por el Bluetooth ya no se corta: primero va un momento de silencio, para que el Bluetooth del carro despierte, y el sonido se suelta un poco después de terminar.
+
 ## 1.0.16
 
 - Nuevo ajuste, encendido al empezar: «Sonar también por el Bluetooth del teléfono lo que el radio lee en voz alta». Solo suena si el teléfono está conectado por Bluetooth (nunca por su propio parlante), y la música del teléfono baja mientras habla.
