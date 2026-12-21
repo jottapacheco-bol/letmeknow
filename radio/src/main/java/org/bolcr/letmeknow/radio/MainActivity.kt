@@ -384,9 +384,7 @@ class MainActivity : Activity() {
             }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         }
-        line("Leer botones" to { widgets.buttons() }, "Tocar play/pausa" to {
-            widgets.press("play").takeUnless { it.startsWith("No ") } ?: widgets.press("pause")
-        })
+        line("Leer botones" to { widgets.buttons() }, "¿Suena el FM?" to { widgets.state() })
         line("Botón 1" to { widgets.press(null, 0) }, "Botón 2" to { widgets.press(null, 1) },
             "Botón 3" to { widgets.press(null, 2) }, "Botón 4" to { widgets.press(null, 3) })
         box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },

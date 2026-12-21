@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.45
+
+- Panel de pruebas: «¿Suena el FM?» lee si el botón del centro del widget muestra ▶ o ⏸.
+
 ## 1.0.44
 
 - Se quita la pantalla invisible de la 1.0.43 (desincronizaba la voz y no devolvía el FM). El sonido vuelve a ser como en la 1.0.38: la voz también sale por el teléfono cuando está la app del Bluetooth.

@@ -81,6 +81,36 @@ class WidgetLab(private val c: Context) {
         return if (target.performClick()) "Toqué «${entry(target)}»." else "«${entry(target)}» no respondió al toque."
     }
 
+    /**
+     * Whether the FM plays, by the middle button's picture: ⏸ (two bars) has its centre empty, ▶ (a triangle) has it
+     * filled. Null when it can't tell.
+     */
+    fun fmPlaying(): Boolean? {
+        val v = view ?: return null
+        var button: ImageView? = null
+        walk(v) { if (button == null && it is ImageView && entry(it).contains("close")) button = it }
+        val d = button?.drawable ?: return null
+        val w = d.intrinsicWidth.takeIf { it > 0 } ?: 64
+        val h = d.intrinsicHeight.takeIf { it > 0 } ?: 64
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val old = d.copyBounds()
+        d.setBounds(0, 0, w, h)
+        d.draw(canvas)
+        d.bounds = old
+        // A few points around the centre, so a thin line doesn't fool it.
+        val filled = listOf(0.5f to 0.5f, 0.48f to 0.5f, 0.52f to 0.5f, 0.5f to 0.4f, 0.5f to 0.6f)
+            .count { (x, y) -> android.graphics.Color.alpha(bmp.getPixel((w * x).toInt(), (h * y).toInt())) > 128 }
+        bmp.recycle()
+        return filled < 3
+    }
+
+    fun state(): String = when (fmPlaying()) {
+        true -> "El botón muestra ⏸: el FM está sonando."
+        false -> "El botón muestra ▶: el FM está en pausa."
+        null -> "No pude leer el botón."
+    }
+
     fun stop() { runCatching { host.stopListening() } }
 
     private fun entry(v: View): String = if (v.id == View.NO_ID) v.javaClass.simpleName
