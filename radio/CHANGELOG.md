@@ -1,5 +1,11 @@
 # LetMeKnow del radio
 
+## 1.0.73
+
+- Pruebas: botones para hacer a LetMeKnow la app de navegación del radio (con la misma orden que usa la página escondida de Ajustes) y para devolverla a Google Maps.
+- Pruebas: seis formas de sonar encima del FM, algunas pidiendo turno para bajar el FM; «Volver a poner el FM» usa el servicio del radio y no abre nada.
+- Se quitaron del panel las pruebas viejas que ya no hacen falta.
+
 ## 1.0.72
 
 - Pruebas: «¿Qué orden escoge la navegación?» muestra (sin cambiar nada) qué orden usan los Ajustes del radio para escoger la app de navegación, y dónde la usa el servicio del radio.

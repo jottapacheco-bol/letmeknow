@@ -347,193 +347,66 @@ class MainActivity : Activity() {
     private fun pauseLab(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(text("Pruebas del sonido", 22f, look.ink, true))
-        // The screen is built again when the pastor comes back: what a test wrote stays.
-        val result = text(testLog, 20f, look.ink, false)
-        val playing = text(lab.sessions(), 18f, look.soft, false)
-        fun line(vararg buttons: Pair<String, () -> String>) {
+        val wide = { top: Int -> LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(top) } }
+        val heard = text("", 20f, look.ink, false)
+        fun line(vararg buttons: Pair<String, () -> Unit>) {
             val r = row()
             buttons.forEachIndexed { i, (label, act) ->
-                r.addView(pill(label, look.chip, look.ink) {
-                    result.text = act()
-                    playing.postDelayed({ playing.text = lab.sessions() }, 600)
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = look.px(12) })
+                r.addView(pill(label, look.chip, look.ink) { act() },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = look.px(12) })
             }
-            box.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
+            box.addView(r, wide(12))
         }
-        // Ways of sounding over the FM without pausing it: one button per kind of sound.
-        box.addView(text("Sonar encima del FM", 20f, look.ink, true),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
-        box.addView(text("Ponga el FM, toque cada prueba y anote cuáles se oyen encima del FM.", 18f, look.soft, false))
-        val heard = text("", 20f, look.ink, false)
+        // 1. Make LetMeKnow the radio's navigation app (as the radio's hidden Settings page does), or give it back.
+        box.addView(text("1. App de navegación del radio", 20f, look.ink, true), wide(14))
+        val navi = text(lab.naviLine(), 18f, look.soft, false)
+        box.addView(navi)
+        fun choose(pkg: String) {
+            heard.text = lab.setNavi(pkg)
+            navi.postDelayed({ navi.text = lab.naviLine() }, 800)
+        }
+        line("Hacer a LetMeKnow la app de navegación" to { choose(packageName) })
+        line("Devolver a Google Maps" to { choose(PauseLab.GOOGLE_MAPS) })
+        // 2. With the FM playing, each kind of sound: the pastor says which one lowers the FM instead of stopping it.
+        box.addView(text("2. Sonar encima del FM", 20f, look.ink, true), wide(20))
+        box.addView(text("Con el FM sonando, toque cada prueba y anote si el FM baja, se para o no pasa nada.", 18f, look.soft, false))
         lab.ways.withIndex().chunked(2).forEach { pair ->
             line(*pair.map { (i, way) ->
                 "${i + 1}. ${way.name}" to {
                     heard.text = "Preparando la prueba ${i + 1}…"
                     lab.over(i + 1, way) { heard.text = it }
-                    result.text.toString()
                 }
             }.toTypedArray())
         }
-        box.addView(heard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        // Plays the FM again between tests: pressing the widget sends the radio to its own screen, so this one comes
-        // back on top a moment later.
+        // Plays the FM again between tests through the radio's service (nothing opens); the widget only as a fallback.
         line("▶ Volver a poner el FM" to {
-            if (FmWidget.playing() == true) "El FM ya está sonando."
-            else if (!FmWidget.press()) "No encontré el botón del FM."
-            else {
-                val app = applicationContext
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    runCatching {
-                        app.startActivity(Intent(app, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-                    }
-                }, 1_500)
-                "FM puesto."
+            heard.text = when {
+                Syu.ready && Syu.setSource(Syu.FM) -> "FM puesto."
+                FmWidget.playing() == true -> "El FM ya está sonando."
+                FmWidget.press() -> "FM puesto con el widget."
+                else -> "No pude poner el FM."
             }
         })
-        // What the widget's ▶/⏸ sends, and sending it straight (without touching the widget, so nothing opens).
-        line("¿Qué orden manda ▶/⏸?" to { heard.text = FmWidget.orderInfo(); result.text.toString() })
-        line("Mandar la orden directo" to { heard.text = FmWidget.sendOrder(); result.text.toString() })
-        // The radio's own service (com.syu.ms): switching the sound source there, with no screen opened.
-        box.addView(text("Servicio del radio", 20f, look.ink, true),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
-        box.addView(text("Con el FM sonando: «Escuchar todo el servicio», «Borrar registro», haga hablar a Google Maps y vea qué cambia.", 18f, look.soft, false))
+        box.addView(heard, wide(10))
+        // What the radio's service says meanwhile: [0] is the source, [111] goes to 1 while navigation speaks.
+        box.addView(text("Lo que dice el servicio del radio ([111] = 1 cuando habla la navegación)", 18f, look.soft, false), wide(16))
         val syuLog = text("", 18f, look.ink, false)
         Syu.onLog = { syuLog.text = it }
-        // Coming back from another app (Google Maps), what was noted meanwhile shows again.
         if (Syu.source != null) Syu.show()
-        val number = EditText(this).apply {
-            hint = "Número"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))
-            setTextColor(look.ink)
-            setHintTextColor(look.soft)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            isSingleLine = true
+        line("Borrar registro" to { Syu.clear() })
+        box.addView(syuLog, wide(10))
+        // The FM's widget is only the fallback for pausing; it is chosen here once.
+        if (FmWidget.start(this) == null) {
+            box.addView(text("Escoja el widget del radio:", 18f, look.soft, false), wide(20))
+            FmWidget.providers(this).take(4).forEach { p ->
+                box.addView(pill("Usar: " + FmWidget.name(this, p), look.chip, look.ink) {
+                    val (id, ok) = FmWidget.bind(this, p)
+                    if (ok) { FmWidget.start(this); build() }
+                    else runCatching { startActivityForResult(FmWidget.askIntent(id, p), FmWidget.ASK) }
+                        .onFailure { heard.text = "El radio no deja usar widgets: ${it.message}" }
+                }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) }, wide(10))
+            }
         }
-        var before: Int? = null
-        line("Conectar" to { syuLog.text = Syu.connect(this); result.text.toString() },
-            "Borrar registro" to { Syu.clear(); result.text.toString() })
-        line("Escuchar todo el servicio" to {
-            syuLog.text = (1..12).joinToString("\n") { Syu.listen(it) }
-            result.text.toString()
-        })
-        box.addView(number, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        line("Fuente = número" to {
-            val n = number.text.toString().toIntOrNull()
-            if (n == null) syuLog.text = "Escriba un número."
-            else { if (before == null) before = Syu.source; heard.text = Syu.cmd(Syu.MAIN, 0, n) }
-            result.text.toString()
-        }, "Volver a la de antes" to {
-            val b = before
-            heard.text = if (b == null) "No hay fuente anotada." else Syu.cmd(Syu.MAIN, 0, b).also { before = null }
-            result.text.toString()
-        })
-        // Google Maps gets the FM lowered (not paused) with main [111] = 1 while it speaks: the same order from us?
-        line("Probar bajar el FM" to {
-            val sent = Syu.send(Syu.MAIN, 111, 1)
-            heard.text = if (sent) "Mandé 111 = 1. Hablando…" else "Primero toque «Conectar»."
-            if (sent) lab.over(1, lab.ways[0], ended = {
-                Syu.send(Syu.MAIN, 111, 0)
-                heard.text = heard.text.toString() + "\nTerminó: mandé 111 = 0."
-            }) { heard.text = "Mandé 111 = 1. " + it }
-            result.text.toString()
-        })
-        fun field(h: String) = EditText(this).apply {
-            hint = h
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))
-            setTextColor(look.ink)
-            setHintTextColor(look.soft)
-            inputType = InputType.TYPE_CLASS_NUMBER
-            isSingleLine = true
-        }
-        val order = field("Orden")
-        val value = field("Valor")
-        box.addView(row().apply {
-            addView(order, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(value, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.px(12) })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        val found = text("", 18f, look.ink, false)
-        line("Buscar ajustes de navegación" to { found.text = lab.navSettings(); result.text.toString() })
-        line("Buscar la lista de Maps y Waze" to {
-            found.text = "Buscando… (puede tardar unos segundos)"
-            Thread { val r = lab.findNaviList(); found.post { found.text = r } }.start()
-            result.text.toString()
-        })
-        line("¿Cómo carga la lista?" to {
-            found.text = "Buscando…"
-            Thread { val r = lab.howNaviListLoads(); found.post { found.text = r } }.start()
-            result.text.toString()
-        })
-        line("Leer ajustes de navegación del radio" to {
-            found.text = "Leyendo…"
-            Thread { val r = lab.naviProps(); found.post { found.text = r } }.start()
-            result.text.toString()
-        })
-        line("¿Quién cambia la app de navegación?" to {
-            found.text = "Buscando… (puede tardar unos segundos)"
-            Thread { val r = lab.whoSetsNavi(); found.post { found.text = r } }.start()
-            result.text.toString()
-        })
-        line("¿Qué orden escoge la navegación?" to {
-            found.text = "Buscando… (puede tardar unos segundos)"
-            Thread { val r = lab.naviOrder(); found.post { found.text = r } }.start()
-            result.text.toString()
-        })
-        box.addView(found)
-        line("Mandar orden" to {
-            val o = order.text.toString().toIntOrNull()
-            val v = value.text.toString().toIntOrNull()
-            heard.text = if (o == null || v == null) "Escriba la orden y el valor." else Syu.cmd(Syu.MAIN, o, v)
-            result.text.toString()
-        })
-        box.addView(syuLog, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        box.addView(row().apply {
-            addView(text("Qué suena ahora", 20f, look.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(pill("Ver", look.chip, look.ink) { playing.text = lab.sessions() })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
-        box.addView(playing)
-        box.addView(text("Pausar el radio: ponga el FM, toque un botón y luego «Hablar» para ver si se oye.", 18f, look.soft, false),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
-        line("1. Pausar apps" to { lab.sessionPause(play = false) }, "1. Play apps" to { lab.sessionPause(play = true) })
-        line("2. Tecla pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, "pausa") },
-            "2. Tecla play" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, "play") })
-        line("3. Tecla play/pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pausa") })
-        line("4. Tomar el sonido" to { lab.takeSound() }, "4. Soltarlo" to { lab.release() })
-        line("5. Abrir Bluetooth" to { lab.openBluetooth() }, "5. Abrir radio" to { lab.openRadio() })
-        // The FM's own widget, kept here: read its buttons and press them.
-        box.addView(text("Widget del radio", 20f, look.ink, true),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
-        FmWidget.start(this)?.let { w ->
-            (w.parent as? ViewGroup)?.removeView(w)
-            box.addView(w, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.px(300)).apply { topMargin = look.px(10) })
-        } ?: box.addView(text("Escoja el widget del radio:", 18f, look.soft, false))
-        FmWidget.providers(this).take(4).forEach { p ->
-            box.addView(pill("Usar: " + FmWidget.name(this, p), look.chip, look.ink) {
-                val (id, ok) = FmWidget.bind(this, p)
-                if (ok) { FmWidget.start(this); build() }
-                else runCatching { startActivityForResult(FmWidget.askIntent(id, p), FmWidget.ASK) }
-                    .onFailure { result.text = "El radio no deja usar widgets: ${it.message}" }
-            }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        }
-        line("Leer botones" to { FmWidget.buttons() }, "¿Suena el FM?" to { FmWidget.state() })
-        line("Prueba: abrir Bluetooth" to {
-            // Opens the Bluetooth app from here (no home screen in between), then reads the widget, asks it to
-            // refresh and reads it again; the lines stay written here for when the pastor comes back.
-            val log = StringBuilder()
-            fun note(s: String) { log.append(s).append('\n'); testLog = log.toString(); result.text = testLog }
-            fun read() = when (FmWidget.playing()) { true -> "⏸"; false -> "▶"; null -> "?" }
-            note("Antes: el widget dice " + read())
-            lab.openBluetooth()
-            playing.postDelayed({
-                note("Con el Bluetooth abierto (3 s): " + read() + " — " + FmWidget.state())
-            }, 3_000)
-            "Abriendo el Bluetooth…"
-        })
-        line("Tocar ▶/⏸" to { if (FmWidget.press()) "Toqué el botón del centro." else "No encontré el botón del centro." })
-        box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(16) })
-        box.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         return box
     }
 
@@ -607,10 +480,5 @@ class MainActivity : Activity() {
         r.addView(track, LinearLayout.LayoutParams(look.px(76), look.px(44)))
         r.setOnClickListener { state = !state; change(state); paint(true) }
         return r
-    }
-
-    companion object {
-        /** What the last automatic test wrote, kept while the radio is on. */
-        private var testLog = ""
     }
 }

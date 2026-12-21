@@ -162,7 +162,12 @@ object Syu {
     }
 
     /** Sends cmd [cmd] with [values] to module [code]; true if the service took it. */
-    fun send(code: Int, cmd: Int, vararg values: Int): Boolean {
+    fun send(code: Int, cmd: Int, vararg values: Int): Boolean = transact(code, cmd, values, null)
+
+    /** Sends cmd [cmd] with [texts] (and no numbers) to module [code], as the radio's Settings do with names. */
+    fun sendText(code: Int, cmd: Int, vararg texts: String): Boolean = transact(code, cmd, null, arrayOf(*texts))
+
+    private fun transact(code: Int, cmd: Int, values: IntArray?, texts: Array<String>?): Boolean {
         val m = module(code) ?: return false
         return runCatching {
             val data = Parcel.obtain()
@@ -172,19 +177,13 @@ object Syu {
                 data.writeInt(cmd)
                 data.writeIntArray(values)
                 data.writeFloatArray(null)
-                data.writeStringArray(null)
+                data.writeStringArray(texts)
                 m.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)
                 reply.readException()
             } finally { data.recycle(); reply.recycle() }
             true
         }.getOrDefault(false)
     }
-
-    /** For the test panel: [send], said in words. */
-    fun cmd(code: Int, cmd: Int, vararg values: Int): String =
-        if (toolkit == null) "Primero toque «Conectar»."
-        else if (send(code, cmd, *values)) "Mandé al módulo $code la orden $cmd con ${values.joinToString()}."
-        else "La orden falló."
 
     /** Switches the sound source ([MAIN] cmd 0). */
     fun setSource(s: Int): Boolean = send(MAIN, 0, s)
