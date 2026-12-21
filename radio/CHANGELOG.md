@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.57
+
+- Se quita lo de la 1.0.55: la app que estaba abierta ya no se cierra y se vuelve a abrir.
+- Pruebas: «¿Qué orden manda ▶/⏸?» dice qué hay detrás del botón del widget del FM, y «Mandar la orden directo» la manda sin tocar el widget.
+
 ## 1.0.56
 
 - Al pasar a otra conversación, la lectura en voz alta se detiene, y el botón «Voz alta» queda listo para leer la nueva (antes el primer toque solo detenía la anterior).

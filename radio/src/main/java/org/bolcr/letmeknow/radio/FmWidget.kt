@@ -151,6 +151,56 @@ object FmWidget {
         return out.toString().ifBlank { "El widget no tiene botones que se puedan leer." }
     }
 
+    // ---------------------------------------------------------------- the order behind the middle button
+
+    /** What the middle button sends when touched: the FM's own order, found inside its click listener. */
+    private fun order(): android.app.PendingIntent? = middle()?.let { b ->
+        runCatching {
+            val info = View::class.java.getDeclaredField("mListenerInfo").apply { isAccessible = true }.get(b)
+            val listener = info?.javaClass?.getDeclaredField("mOnClickListener")?.apply { isAccessible = true }?.get(info)
+            pending(listener, 0)
+        }.getOrNull()
+    }
+
+    /** Looks for a PendingIntent in [o]'s fields, a few levels deep. */
+    private fun pending(o: Any?, depth: Int): android.app.PendingIntent? {
+        if (o == null || depth > 3) return null
+        if (o is android.app.PendingIntent) return o
+        if (o is View || o is Context || o is String || o is Number || o is Boolean) return null
+        var k: Class<*>? = o.javaClass
+        while (k != null && k != Any::class.java) {
+            for (f in k.declaredFields) {
+                if (java.lang.reflect.Modifier.isStatic(f.modifiers) || f.type.isPrimitive) continue
+                val v = runCatching { f.isAccessible = true; f.get(o) }.getOrNull() ?: continue
+                pending(v, depth + 1)?.let { return it }
+            }
+            k = k.superclass
+        }
+        return null
+    }
+
+    /** For the test panel: what kind of order the middle button sends, and to which app. */
+    fun orderInfo(): String {
+        val p = order() ?: return "No encontré la orden detrás del botón."
+        fun ask(name: String) = runCatching {
+            android.app.PendingIntent::class.java.getMethod(name).invoke(p)?.toString()
+        }.getOrElse { "?" }
+        val intent = runCatching {
+            (android.app.PendingIntent::class.java.getMethod("getIntent").invoke(p) as? Intent)?.toUri(0)
+        }.getOrElse { "no se deja leer" }
+        return "Va a: ${p.creatorPackage}\n" +
+            "¿Abre una pantalla? ${ask("isActivity")}\n" +
+            "¿Es un mensaje interno? ${ask("isBroadcast")}\n" +
+            "¿Es un servicio? ${ask("isForegroundService")}\n" +
+            "Orden: $intent"
+    }
+
+    /** For the test panel: sends the button's order straight, without touching the widget. */
+    fun sendOrder(): String {
+        val p = order() ?: return "No encontré la orden detrás del botón."
+        return runCatching { p.send(); "Orden enviada sin tocar el widget." }.getOrElse { "La orden falló: ${it.message}" }
+    }
+
     fun state(): String = when (shows()) {
         true -> if (bluetoothSince()) "El botón muestra ⏸, pero después se abrió el Bluetooth: el FM no suena." else "El botón muestra ⏸: el FM está sonando."
         false -> "El botón muestra ▶: el FM está en pausa."
@@ -192,43 +242,6 @@ object FmWidget {
     /** Presses the middle button (pause or play, whichever it shows). */
     fun press(): Boolean = middle()?.performClick() == true
 
-    /**
-     * Presses the button and then brings back the app that was in front: the radio answers a press of its widget by
-     * showing its app drawer over whatever was open.
-     */
-    private fun pressKeepingFront(): Boolean {
-        val c = app
-        val front = c?.let { frontApp(it) }
-        if (!press()) return false
-        if (c != null && front != null) main.postDelayed({
-            runCatching {
-                val open = if (front.packageName == c.packageName) Intent().setClassName(front.packageName, front.className)
-                    else c.packageManager.getLaunchIntentForPackage(front.packageName) ?: return@runCatching
-                c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            }
-        }, RETURN_MS)
-        return true
-    }
-
-    /** The app on the screen now (its last move to the front), unless it is the home screen. */
-    private fun frontApp(c: Context): android.content.ComponentName? = runCatching {
-        if (!usageAllowed(c)) return null
-        val usage = c.getSystemService(android.app.usage.UsageStatsManager::class.java)
-        val now = System.currentTimeMillis()
-        val events = usage.queryEvents(now - 6 * 3_600_000L, now)
-        val e = android.app.usage.UsageEvents.Event()
-        var last: android.content.ComponentName? = null
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e)
-            @Suppress("DEPRECATION")
-            if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.className != null)
-                last = android.content.ComponentName(e.packageName, e.className)
-        }
-        val home = c.packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
-        last?.takeIf { it.packageName !in home }
-    }.getOrNull()
-
     // ---------------------------------------------------------------- around our sounds
 
     /** Something of ours is about to sound: the FM pauses if it plays. */
@@ -236,7 +249,7 @@ object FmWidget {
         quietChecks = 0
         if (holding) return
         if (view == null) start(c)
-        if (playing() != true || !pressKeepingFront()) return
+        if (playing() != true || !press()) return
         holding = true
         pausedByUs = true
         readyAt = SystemClock.uptimeMillis() + MAX_WAIT_MS
@@ -271,7 +284,7 @@ object FmWidget {
         if (quietChecks < QUIET_CHECKS) { main.postDelayed(::check, CHECK_MS); return }
         holding = false
         // Only if it is still paused: the pastor may have played it, or changed to the Bluetooth, meanwhile.
-        if (pausedByUs && playing() == false) pressKeepingFront()
+        if (pausedByUs && playing() == false) press()
         pausedByUs = false
     }
 
@@ -286,8 +299,6 @@ object FmWidget {
     /** The longest wait for the FM to stop after the pause, and the margin after its widget shows ▶. */
     private const val MAX_WAIT_MS = 1_500L
     private const val MARGIN_MS = 500L
-    /** How long after a press the app that was in front is brought back. */
-    private const val RETURN_MS = 500L
     private const val CHECK_MS = 400L
     /** About 1.2 s of quiet before the FM plays again. */
     private const val QUIET_CHECKS = 3

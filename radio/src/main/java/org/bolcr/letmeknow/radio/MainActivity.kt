@@ -391,6 +391,9 @@ class MainActivity : Activity() {
                 "FM puesto."
             }
         })
+        // What the widget's ▶/⏸ sends, and sending it straight (without touching the widget, so nothing opens).
+        line("¿Qué orden manda ▶/⏸?" to { heard.text = FmWidget.orderInfo(); result.text.toString() })
+        line("Mandar la orden directo" to { heard.text = FmWidget.sendOrder(); result.text.toString() })
         box.addView(row().apply {
             addView(text("Qué suena ahora", 20f, look.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(pill("Ver", look.chip, look.ink) { playing.text = lab.sessions() })
