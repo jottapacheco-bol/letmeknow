@@ -452,7 +452,9 @@ class MainActivity : Activity() {
             addView(order, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(value, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.px(12) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        line("Buscar ajustes de navegación" to { syuLog.text = lab.navSettings(); result.text.toString() })
+        val found = text("", 18f, look.ink, false)
+        line("Buscar ajustes de navegación" to { found.text = lab.navSettings(); result.text.toString() })
+        box.addView(found)
         line("Mandar orden" to {
             val o = order.text.toString().toIntOrNull()
             val v = value.text.toString().toIntOrNull()
