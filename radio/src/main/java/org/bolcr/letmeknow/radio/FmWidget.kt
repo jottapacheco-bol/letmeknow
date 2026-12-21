@@ -9,9 +9,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -55,6 +52,11 @@ object FmWidget {
                     // Only a change of ▶/⏸ counts: the widget may be drawn again for other things (the clock).
                     val now = shows(this)
                     if (now != lastShown) { lastShown = now; updatedAt = System.currentTimeMillis() }
+                    // The FM shows ▶: it really stopped, so our sound may start after a short margin.
+                    if (holding && now == false) {
+                        readyAt = minOf(readyAt, SystemClock.uptimeMillis() + MARGIN_MS)
+                        main.postDelayed(::flush, MARGIN_MS)
+                    }
                 }
             }
     }.also { host = it }
@@ -200,57 +202,29 @@ object FmWidget {
         if (playing() != true || !press()) return
         holding = true
         pausedByUs = true
-        readyAt = SystemClock.uptimeMillis() + WARM_MS
-        main.postDelayed(::check, WARM_MS + CHECK_MS)
+        readyAt = SystemClock.uptimeMillis() + MAX_WAIT_MS
+        main.postDelayed(::check, MAX_WAIT_MS + CHECK_MS)
     }
 
     /**
-     * Runs [sound] once the FM has let go of the speakers (at once if it was not playing). After a while of quiet the
-     * radio's output is asleep and eats the first moment of a sound, so a short silence plays first to wake it.
+     * Runs [sound] once the FM has let go of the speakers (at once if it was not playing): a moment after its widget
+     * shows ▶, since how long the FM takes to stop changes every time, or at most [MAX_WAIT_MS] after the pause.
      */
     fun whenReady(sound: () -> Unit) {
-        val now = SystemClock.uptimeMillis()
-        var wait = if (holding) readyAt - now else 0L
-        if (now - lastSound > ASLEEP_MS) {
-            wake()
-            wait = maxOf(wait, LEAD_MS)
-        }
-        lastSound = now
-        if (wait <= 0) sound() else main.postDelayed(sound, wait)
-        if (!watching) { watching = true; main.postDelayed(::watch, WATCH_MS) }
+        val wait = readyAt - SystemClock.uptimeMillis()
+        if (!holding || wait <= 0) { sound(); return }
+        ready += sound
+        main.postDelayed(::flush, wait)
     }
 
-    /** When something of ours last sounded. */
-    private var lastSound = 0L
-    private var watching = false
+    /** Sounds waiting for the FM to stop. */
+    private val ready = mutableListOf<() -> Unit>()
 
-    /** Keeps [lastSound] up to date while our sounds go on, so a long reading doesn't count as quiet. */
-    private fun watch() {
-        if (runCatching { sounding() }.getOrDefault(false)) {
-            lastSound = SystemClock.uptimeMillis()
-            main.postDelayed(::watch, WATCH_MS)
-        } else watching = false
-    }
-
-    /** Plays a little silence the same way as the voice, so the output is awake when the words start. */
-    private fun wake() {
-        runCatching {
-            val rate = 16_000
-            val bytes = (rate * (LEAD_MS + 200) / 1000).toInt() * 2
-            val t = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(bytes)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            t.write(ByteArray(bytes), 0, bytes)
-            t.play()
-            main.postDelayed({ runCatching { t.stop() }; runCatching { t.release() } }, LEAD_MS + 400)
-        }
+    private fun flush() {
+        if (SystemClock.uptimeMillis() < readyAt - 5) return
+        val now = ready.toList()
+        ready.clear()
+        now.forEach { it() }
     }
 
     /** Plays the FM again only after a moment of quiet, so messages in a row don't start and stop it between them. */
@@ -272,13 +246,10 @@ object FmWidget {
         if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i), each)
     }
 
-    /** How long the FM takes to let go of the speakers after the pause. */
-    private const val WARM_MS = 700L
+    /** The longest wait for the FM to stop after the pause, and the margin after its widget shows ▶. */
+    private const val MAX_WAIT_MS = 1_500L
+    private const val MARGIN_MS = 300L
     private const val CHECK_MS = 400L
-    /** Silence before a sound after [ASLEEP_MS] of quiet. */
-    private const val LEAD_MS = 300L
-    private const val ASLEEP_MS = 3_000L
-    private const val WATCH_MS = 500L
     /** About 1.2 s of quiet before the FM plays again. */
     private const val QUIET_CHECKS = 3
 }

@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.51
+
+- Se quita el silencio de la 1.0.50 (cortaba más).
+- Con el FM sonando, la voz espera a que el FM de verdad se detenga (su botón muestra ▶) y un momento más, en vez de 0,7 s fijos. Como mucho espera 1,5 s.
+
 ## 1.0.50
 
 - El primer sonido después de un rato callado ya no pierde el inicio: antes va un silencio corto (0,3 s) que despierta la salida de sonido del radio. Los mensajes seguidos no esperan nada extra.
