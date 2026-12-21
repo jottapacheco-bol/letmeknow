@@ -192,6 +192,43 @@ object FmWidget {
     /** Presses the middle button (pause or play, whichever it shows). */
     fun press(): Boolean = middle()?.performClick() == true
 
+    /**
+     * Presses the button and then brings back the app that was in front: the radio answers a press of its widget by
+     * showing its app drawer over whatever was open.
+     */
+    private fun pressKeepingFront(): Boolean {
+        val c = app
+        val front = c?.let { frontApp(it) }
+        if (!press()) return false
+        if (c != null && front != null) main.postDelayed({
+            runCatching {
+                val open = if (front.packageName == c.packageName) Intent().setClassName(front.packageName, front.className)
+                    else c.packageManager.getLaunchIntentForPackage(front.packageName) ?: return@runCatching
+                c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        }, RETURN_MS)
+        return true
+    }
+
+    /** The app on the screen now (its last move to the front), unless it is the home screen. */
+    private fun frontApp(c: Context): android.content.ComponentName? = runCatching {
+        if (!usageAllowed(c)) return null
+        val usage = c.getSystemService(android.app.usage.UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        val events = usage.queryEvents(now - 6 * 3_600_000L, now)
+        val e = android.app.usage.UsageEvents.Event()
+        var last: android.content.ComponentName? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            @Suppress("DEPRECATION")
+            if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.className != null)
+                last = android.content.ComponentName(e.packageName, e.className)
+        }
+        val home = c.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
+        last?.takeIf { it.packageName !in home }
+    }.getOrNull()
+
     // ---------------------------------------------------------------- around our sounds
 
     /** Something of ours is about to sound: the FM pauses if it plays. */
@@ -199,7 +236,7 @@ object FmWidget {
         quietChecks = 0
         if (holding) return
         if (view == null) start(c)
-        if (playing() != true || !press()) return
+        if (playing() != true || !pressKeepingFront()) return
         holding = true
         pausedByUs = true
         readyAt = SystemClock.uptimeMillis() + MAX_WAIT_MS
@@ -234,7 +271,7 @@ object FmWidget {
         if (quietChecks < QUIET_CHECKS) { main.postDelayed(::check, CHECK_MS); return }
         holding = false
         // Only if it is still paused: the pastor may have played it, or changed to the Bluetooth, meanwhile.
-        if (pausedByUs && playing() == false) press()
+        if (pausedByUs && playing() == false) pressKeepingFront()
         pausedByUs = false
     }
 
@@ -249,6 +286,8 @@ object FmWidget {
     /** The longest wait for the FM to stop after the pause, and the margin after its widget shows ▶. */
     private const val MAX_WAIT_MS = 1_500L
     private const val MARGIN_MS = 500L
+    /** How long after a press the app that was in front is brought back. */
+    private const val RETURN_MS = 500L
     private const val CHECK_MS = 400L
     /** About 1.2 s of quiet before the FM plays again. */
     private const val QUIET_CHECKS = 3

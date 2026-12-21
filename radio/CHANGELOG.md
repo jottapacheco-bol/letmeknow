@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.55
+
+- Al pausar o volver a poner el FM, la app que estaba abierta vuelve al frente (el radio mostraba la bandeja de apps encima). Necesita el permiso «Saber si abrió la app del Bluetooth».
+
 ## 1.0.54
 
 - Pruebas: botón «▶ Volver a poner el FM» debajo de «Sonar encima del FM»; pone el FM y el panel vuelve solo.
