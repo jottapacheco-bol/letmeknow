@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.53
+
+- Pruebas en los Ajustes del radio: «Sonar encima del FM», un botón por cada tipo de sonido de Android (navegación, alarma, llamada, timbre, notificación, asistente, accesibilidad, sistema, música…). Cada uno dice «Prueba N» sin pausar el FM, para saber cuáles se oyen encima.
+
 ## 1.0.52
 
 - Con el FM sonando, después de que el FM se detiene la voz espera 0,5 s (antes 0,3 s), porque a veces aún cortaba el inicio.

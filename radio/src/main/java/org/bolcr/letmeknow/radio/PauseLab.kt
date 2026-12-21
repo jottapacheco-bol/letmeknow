@@ -117,6 +117,52 @@ class PauseLab(private val c: Context) {
         }.apply { isDaemon = true }.start()
     }
 
+    /** One way of sounding over the FM: a kind of sound as Android names it, and the volume it uses. */
+    class Way(val name: String, val attributes: AudioAttributes, val stream: Int)
+
+    private fun usage(u: Int, stream: Int, name: String) = Way(name,
+        AudioAttributes.Builder().setUsage(u).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(), stream)
+
+    private fun legacy(stream: Int, name: String) = Way(name,
+        AudioAttributes.Builder().setLegacyStreamType(stream).build(), stream)
+
+    /** The kinds of sound to try over the FM (without pausing it); the pastor says which ones are heard. */
+    val ways = listOf(
+        usage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AudioManager.STREAM_MUSIC, "Navegación"),
+        usage(AudioAttributes.USAGE_ALARM, AudioManager.STREAM_ALARM, "Alarma"),
+        usage(AudioAttributes.USAGE_VOICE_COMMUNICATION, AudioManager.STREAM_VOICE_CALL, "Llamada"),
+        usage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE, AudioManager.STREAM_RING, "Timbre"),
+        usage(AudioAttributes.USAGE_NOTIFICATION, AudioManager.STREAM_NOTIFICATION, "Notificación"),
+        usage(AudioAttributes.USAGE_ASSISTANT, AudioManager.STREAM_MUSIC, "Asistente"),
+        usage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY, AudioManager.STREAM_ACCESSIBILITY, "Accesibilidad"),
+        usage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION, AudioManager.STREAM_SYSTEM, "Sistema"),
+        usage(AudioAttributes.USAGE_MEDIA, AudioManager.STREAM_MUSIC, "Música"),
+        legacy(AudioManager.STREAM_SYSTEM, "Sistema (antiguo)"),
+        legacy(AudioManager.STREAM_DTMF, "Teclado de llamada"),
+    )
+
+    /** Says «Prueba [n]» as the kind of sound [way], without pausing anything; tells its volume. */
+    fun over(n: Int, way: Way, done: (String) -> Unit) {
+        val vol = runCatching { "volumen ${am.getStreamVolume(way.stream)} de ${am.getStreamMaxVolume(way.stream)}" }.getOrDefault("volumen ?")
+        Thread {
+            val file = CloudVoice(c).say("Prueba $n. ${way.name}.", CloudVoice.MALE)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (file == null) { done("✗ La voz de Google no respondió."); return@post }
+                voice?.release()
+                voice = runCatching {
+                    MediaPlayer().apply {
+                        setAudioAttributes(way.attributes)
+                        setDataSource(file.path)
+                        setOnCompletionListener { it.release(); if (voice === it) voice = null }
+                        prepare()
+                        start()
+                    }
+                }.getOrNull()
+                done(if (voice != null) "Prueba $n (${way.name}) sonando, $vol." else "✗ Prueba $n (${way.name}): no se pudo reproducir.")
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
     fun close() {
         release()
         voice?.release()

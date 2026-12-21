@@ -346,9 +346,7 @@ class MainActivity : Activity() {
     /** Test bench: ways of pausing the FM so our voice is heard (see [PauseLab]). */
     private fun pauseLab(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(text("Pruebas: pausar el radio", 22f, look.ink, true))
-        box.addView(text("Ponga el FM, toque un botón y luego «Hablar» para ver si se oye.", 18f, look.soft, false),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(6) })
+        box.addView(text("Pruebas del sonido", 22f, look.ink, true))
         // The screen is built again when the pastor comes back: what a test wrote stays.
         val result = text(testLog, 20f, look.ink, false)
         val playing = text(lab.sessions(), 18f, look.soft, false)
@@ -362,11 +360,28 @@ class MainActivity : Activity() {
             }
             box.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
         }
+        // Ways of sounding over the FM without pausing it: one button per kind of sound.
+        box.addView(text("Sonar encima del FM", 20f, look.ink, true),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
+        box.addView(text("Ponga el FM, toque cada prueba y anote cuáles se oyen encima del FM.", 18f, look.soft, false))
+        val heard = text("", 20f, look.ink, false)
+        lab.ways.withIndex().chunked(2).forEach { pair ->
+            line(*pair.map { (i, way) ->
+                "${i + 1}. ${way.name}" to {
+                    heard.text = "Preparando la prueba ${i + 1}…"
+                    lab.over(i + 1, way) { heard.text = it }
+                    result.text.toString()
+                }
+            }.toTypedArray())
+        }
+        box.addView(heard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         box.addView(row().apply {
             addView(text("Qué suena ahora", 20f, look.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(pill("Ver", look.chip, look.ink) { playing.text = lab.sessions() })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
         box.addView(playing)
+        box.addView(text("Pausar el radio: ponga el FM, toque un botón y luego «Hablar» para ver si se oye.", 18f, look.soft, false),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
         line("1. Pausar apps" to { lab.sessionPause(play = false) }, "1. Play apps" to { lab.sessionPause(play = true) })
         line("2. Tecla pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, "pausa") },
             "2. Tecla play" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, "play") })
