@@ -26,6 +26,8 @@ object Syu {
     const val MAIN = 0
     /** The source the radio switches to by itself when an Android app (ours too) plays sound. */
     const val ANDROID = 10
+    /** The FM (seen with the FM playing). */
+    const val FM = 1
     private val NOISE = setOf(77, 138, 146)
 
     private val main = Handler(Looper.getMainLooper())

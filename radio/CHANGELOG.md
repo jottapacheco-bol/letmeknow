@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.68
+
+- La pausa limpia solo calla el FM. Con el Bluetooth del carro no se calla nada: el teléfono repite lo que dice LetMeKnow y baja su propia música.
+
 ## 1.0.67
 
 - Pruebas: «Buscar la lista de Maps y Waze» muestra un resumen corto (cuántas veces por programa) y el detalle solo del servicio del radio.

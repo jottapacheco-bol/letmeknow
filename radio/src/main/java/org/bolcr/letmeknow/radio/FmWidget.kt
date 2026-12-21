@@ -252,15 +252,16 @@ object FmWidget {
         quietChecks = 0
         if (holding) return
         val s = Syu.source
-        if (Syu.ready && s != null && s != 0 && s != Syu.ANDROID && Syu.setSource(0)) {
+        // Only the FM is quieted this way: with the car's Bluetooth the phone says it too and lowers its own music.
+        if (Syu.ready && s == Syu.FM && Syu.setSource(0)) {
             mutedFrom = s
             holding = true
             readyAt = SystemClock.uptimeMillis() + MAX_WAIT_MS
             main.postDelayed(::check, MAX_WAIT_MS + CHECK_MS)
             return
         }
-        // The service says nothing plays, or only Android (whose sound mixes with ours): nothing to quiet.
-        if (Syu.ready && (s == 0 || s == Syu.ANDROID)) return
+        // The service answers and the FM is not playing: nothing to quiet here.
+        if (Syu.ready) return
         if (view == null) start(c)
         if (playing() != true || !press()) return
         holding = true
