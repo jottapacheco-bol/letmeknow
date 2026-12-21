@@ -916,6 +916,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val c = card ?: return
         val n = find(key) ?: return closePanel()
         kept = n
+        // Another conversation: what was being read stops, so the speaker button is ready to read this one.
+        if (openKey != null && openKey != key && (chain.isNotEmpty() || chainNow != null || speaker.speaking)) { stopChain(); speaker.stop() }
         stopChain()
         mode = Mode.READ
         if (openKey != key) lastSender = null
@@ -1301,9 +1303,19 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         chainNow = v
         chatScroll?.smoothScrollTo(0, (v.top - look.px(8)).coerceAtLeast(0))
         if (first) lastSender = null
+        // An audio with its play button here: it is played instead of saying that it is one; the reading goes on
+        // when it ends.
+        if (m.audio != null) playButton(v)?.let { speaker.stop(); it.performClick(); return true }
         val what = if (m.voice || m.audio != null) "Un mensaje de voz." else m.text
         speaker.say(inWindow(n, m.sender, what), if (Settings.female(context, n)) CloudVoice.FEMALE else CloudVoice.MALE)
         return true
+    }
+
+    /** The audio's play button inside a message's view, if it has one that can play now. */
+    private fun playButton(v: View): View? {
+        if (v.contentDescription == "Oír el audio" && v.hasOnClickListeners()) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) playButton(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     /** Who said the last message read in the open window, so the same person in a row is not named again. */
@@ -1636,6 +1648,22 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         next()
     }
 
+    init {
+        speaker.echo = { bytes -> echo(bytes, "audio/mpeg") }
+        speaker.hush = { hush() }
+        // The FM plays again only when nothing of ours sounds or waits to.
+        FmWidget.sounding = { busy() || speaker.chiming || queue.isNotEmpty() || settling.isNotEmpty() }
+    }
+
+    /**
+     * The phone plays it too: with the car's Bluetooth app open the radio's own sound is muted, and then the phone's,
+     * through the car, is the one heard.
+     */
+    private fun echo(bytes: ByteArray, type: String) =
+        send(Protocol.message(Protocol.PLAY) { put("audio", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)).put("type", type) })
+
+    private fun hush() = send(Protocol.message(Protocol.HUSH))
+
     private fun busy(): Boolean =
         speaker.speaking || waitingAudio != null ||
             runCatching { player?.isPlaying == true || ready?.second?.isPlaying == true }.getOrDefault(false)
@@ -1658,8 +1686,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val r = ready
         if (r == null || r.first != audioId(n)) { waitingAudio = audioId(n); preload(n); return }
         speaker.stop()
+        FmWidget.hold(context)
         r.second.setOnCompletionListener { it.seekTo(0); main.post { next() } }
-        runCatching { r.second.start() }.onFailure { main.post { next() } }
+        n.audio?.let { echo(it, n.audioType) }
+        FmWidget.whenReady { runCatching { r.second.start() }.onFailure { main.post { next() } } }
     }
 
     /** The window closed: what waited is read now, in the order it came. */
@@ -1738,6 +1768,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         progress = null
         val mp = player ?: return
         player = null
+        if (runCatching { mp.isPlaying }.getOrDefault(false)) hush()
         val key = playerKey
         try {
             if (mp.isPlaying) mp.pause()
@@ -1807,7 +1838,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             line.scaleX = 0f
             time.text = clock(total)
             it.seekTo(0)
-            next()
+            // Played while reading aloud: the reading goes on with the next message.
+            if (!readNext()) next()
         }
         if (startRow == n.key) { startRow = null; button.post { if (!mp.isPlaying) button.performClick() } }
         // Already playing by itself ("leer solo"): the line and the button pick it up where it is.
@@ -1820,11 +1852,18 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (player !== mp) return@setOnClickListener
             if (mp.isPlaying) {
                 mp.pause(); fill.pause(); playing(false)
+                hush()
             } else {
                 speaker.stop()
-                mp.start()
-                if (fill.isPaused) fill.resume() else fill.start()
+                FmWidget.hold(context)
+                // The phone has no "go on from here": it starts over only from the beginning.
+                if (mp.currentPosition < 500) n.audio?.let { echo(it, n.audioType) }
                 playing(true)
+                FmWidget.whenReady {
+                    if (player !== mp) return@whenReady
+                    runCatching { mp.start() }
+                    if (fill.isPaused) fill.resume() else fill.start()
+                }
             }
         }
         return r

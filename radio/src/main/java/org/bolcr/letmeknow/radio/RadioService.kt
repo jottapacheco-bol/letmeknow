@@ -33,6 +33,10 @@ class RadioService : Service() {
         }
         overlay.start()
         link.start()
+        // The FM's widget, to pause the FM while something of ours sounds.
+        runCatching { FmWidget.start(this) }
+        // The radio's own service: the clean way to quiet the FM or the car's Bluetooth (no screen opens).
+        runCatching { Syu.connect(this) }
         running = this
     }
 

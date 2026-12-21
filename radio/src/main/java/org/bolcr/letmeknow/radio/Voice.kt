@@ -34,6 +34,10 @@ class Speaker(context: Context) {
     var onSpeaking: (Boolean) -> Unit = {}
     /** Told when the voice really starts sounding (after getting it from Google), so the button stops "loading". */
     var onSound: () -> Unit = {}
+    /** Given what Google's voice will say, so the phone plays it too ([Overlay] sends it; see the phone's Echo). */
+    var echo: (ByteArray) -> Unit = {}
+    /** Told when a reading is stopped, so the phone stops too. */
+    var hush: () -> Unit = {}
     /** Told when a reading ends by itself (not when stopped), so the next thing in line can sound. */
     var onIdle: () -> Unit = {}
     /** From asking Google until the last word: nothing else should start sounding meanwhile. */
@@ -85,14 +89,19 @@ class Speaker(context: Context) {
         stop()
         val mine = ++turn
         active = true
+        FmWidget.hold(app)
         main.post { onSpeaking(true) }
         Thread {
             val file = cloud.say(text, voice)
             main.post {
                 if (mine != turn) return@post
-                if (file != null && play(file, mine, text)) return@post
-                localRetried = false
-                local(text)
+                if (file != null) runCatching { file.readBytes() }.getOrNull()?.let(echo)
+                FmWidget.whenReady {
+                    if (mine != turn) return@whenReady
+                    if (file != null && play(file, mine, text)) return@whenReady
+                    localRetried = false
+                    local(text)
+                }
             }
         }.apply { isDaemon = true }.start()
     }
@@ -166,6 +175,7 @@ class Speaker(context: Context) {
     }
 
     fun stop() {
+        if (active || player != null) hush()
         turn++
         active = false
         player?.let { runCatching { it.stop() }; runCatching { it.release() } }
@@ -195,6 +205,11 @@ class Speaker(context: Context) {
 
     /** The phone's own notification tone when it sent it (so the radio sounds like the phone); else the radio's. */
     fun chime() {
+        FmWidget.hold(app)
+        FmWidget.whenReady { playChime() }
+    }
+
+    private fun playChime() {
         val file = java.io.File(app.filesDir, TONE_FILE)
         if (file.length() > 0 && phoneTone(file)) return
         try {
@@ -203,7 +218,7 @@ class Speaker(context: Context) {
             ring = ring ?: RingtoneManager.getRingtone(app, uri)
             ring?.apply {
                 audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
                 play()
@@ -218,7 +233,7 @@ class Speaker(context: Context) {
             tone?.release()
             tone = MediaPlayer().apply {
                 setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build())
                 setDataSource(file.path)
@@ -233,6 +248,10 @@ class Speaker(context: Context) {
         tone = null
         false
     }
+
+    /** The arrival sound is still sounding. */
+    val chiming: Boolean
+        get() = runCatching { tone?.isPlaying == true || ring?.isPlaying == true }.getOrDefault(false)
 
     fun shutdown() = tts.shutdown()
 

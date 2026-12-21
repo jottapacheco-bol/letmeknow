@@ -113,6 +113,14 @@ class MainActivity : Activity() {
         head.add(unlock, top = Ui.dp(c, 12))
         unlockState = Ui.text(c, "", 14f, soft)
         head.add(unlockState, top = Ui.dp(c, 4))
+        val echo = Switch(c).apply {
+            text = "Sonar también por el Bluetooth del teléfono lo que el radio lee en voz alta"
+            textSize = 16f
+            setTextColor(ink)
+            isChecked = Choices.echo(c)
+            setOnCheckedChangeListener { _, on -> Choices.setEcho(c, on); if (!on) Echo.hush() }
+        }
+        head.add(echo, top = Ui.dp(c, 12))
 
         head.add(Ui.text(c, "Apps que llegan al radio", 20f, ink, bold = true), top = Ui.dp(c, 26))
         val search = EditText(c).apply {

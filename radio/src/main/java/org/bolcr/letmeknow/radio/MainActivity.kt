@@ -36,7 +36,15 @@ class MainActivity : Activity() {
         RadioService.watchers.add(refresh)
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FmWidget.ASK) { FmWidget.start(this); build() }
+    }
+
     override fun onDestroy() {
+        // The widget lives on in the background, without a place on this screen.
+        FmWidget.view?.let { (it.parent as? ViewGroup)?.removeView(it) }
         RadioService.watchers.remove(refresh)
         super.onDestroy()
     }
@@ -81,6 +89,9 @@ class MainActivity : Activity() {
         // Seeing what plays needs "notification access" on Android; LetMeKnow reads none, it only pauses a video.
         col.addView(card(permission("Pausar el video al abrir un mensaje", MediaWatch.allowed(this)) {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }), spaced())
+        col.addView(card(permission("Saber si abrió la app del Bluetooth", FmWidget.usageAllowed(this)) {
+            runCatching { startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) }
         }), spaced())
 
         // Everything silenced for a while (one conversation is silenced holding its bubble).
@@ -169,6 +180,9 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
             col.addView(card(box), spaced())
         }
+
+        // The FM's widget is only the last resort for getting heard; it is chosen once, here, when none is.
+        if (FmWidget.start(this) == null) col.addView(card(widgetChoice()), spaced())
 
         val looks = row()
         listOf("Como el radio", "Claro", "Oscuro").forEachIndexed { i, name ->
@@ -325,6 +339,22 @@ class MainActivity : Activity() {
         background = look.round(if (look.dark) 0xFF181C22.toInt() else 0xFFFFFFFF.toInt(), 24, stroke = true)
         setPadding(look.px(26), look.px(22), look.px(26), look.px(22))
         addView(v)
+    }
+
+    /** Choosing the FM's widget, the last resort for pausing it when the radio doesn't lower it ([FmWidget]). */
+    private fun widgetChoice(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(text("Escoja el widget del FM", 20f, look.ink, true))
+        box.addView(text("Se usa solo si el radio no deja bajar el FM.", 18f, look.soft, false))
+        FmWidget.providers(this).take(4).forEach { p ->
+            box.addView(pill(FmWidget.name(this, p), look.chip, look.ink) {
+                val (id, ok) = FmWidget.bind(this, p)
+                if (ok) { FmWidget.start(this); build() }
+                else runCatching { startActivityForResult(FmWidget.askIntent(id, p), FmWidget.ASK) }
+            }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+        }
+        return box
     }
 
     private fun spaced() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(18) }

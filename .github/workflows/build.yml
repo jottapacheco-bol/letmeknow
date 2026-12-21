@@ -57,7 +57,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             tag="pr-${{ github.event.pull_request.number }}"
             sha="${{ github.event.pull_request.head.sha }}"
-            suffix="-$tag"
+            suffix=""
           else
             tag="v$radio-telefono-$phone"
             sha="${{ github.sha }}"

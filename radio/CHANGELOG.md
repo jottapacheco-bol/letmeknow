@@ -1,5 +1,185 @@
 # LetMeKnow del radio
 
+## 1.1.0
+
+- LetMeKnow ya se oye encima del FM y de la música del Bluetooth del carro sin pararlos: el radio les baja el volumen mientras suena la voz, el tono o un audio, igual que con Google Maps. Al terminar, el radio vuelve a tener a Maps como app de navegación.
+- Si el radio no deja bajar el volumen, el FM se pausa sin abrir nada y vuelve después.
+- Se quitó el panel de pruebas del sonido. El widget del FM solo se pide si no hay uno escogido.
+
+## 1.0.74
+
+- El FM y la música del Bluetooth del carro ya no se paran: bajan el volumen mientras suena LetMeKnow (voz, tono y audios), como con Google Maps. Para eso LetMeKnow es por un momento la app de navegación del radio, y al terminar se devuelve la que estaba (Maps).
+- Si el servicio del radio no responde, se usa la pausa limpia de antes.
+
+## 1.0.73
+
+- Pruebas: botones para hacer a LetMeKnow la app de navegación del radio (con la misma orden que usa la página escondida de Ajustes) y para devolverla a Google Maps.
+- Pruebas: seis formas de sonar encima del FM, algunas pidiendo turno para bajar el FM; «Volver a poner el FM» usa el servicio del radio y no abre nada.
+- Se quitaron del panel las pruebas viejas que ya no hacen falta.
+
+## 1.0.72
+
+- Pruebas: «¿Qué orden escoge la navegación?» muestra (sin cambiar nada) qué orden usan los Ajustes del radio para escoger la app de navegación, y dónde la usa el servicio del radio.
+
+## 1.0.71
+
+- Pruebas: «¿Quién cambia la app de navegación?» busca (sin cambiar nada) en el código del radio dónde se escoge la app de navegación y qué orden usa.
+
+## 1.0.70
+
+- Pruebas: «Leer ajustes de navegación del radio» muestra (sin cambiar nada) qué app de navegación tiene escogida el radio y qué programas del radio la nombran.
+
+## 1.0.69
+
+- Pruebas: «¿Cómo carga la lista?» lee (sin cambiar nada) cómo el servicio del radio carga su lista de apps de navegación, y si nombra otra ruta o ajuste donde podría haber una lista de reemplazo.
+
+## 1.0.68
+
+- La pausa limpia solo calla el FM. Con el Bluetooth del carro no se calla nada: el teléfono repite lo que dice LetMeKnow y baja su propia música.
+
+## 1.0.67
+
+- Pruebas: «Buscar la lista de Maps y Waze» muestra un resumen corto (cuántas veces por programa) y el detalle solo del servicio del radio.
+
+## 1.0.66
+
+- El FM vuelve después de que LetMeKnow habla: al sonar, el radio cambiaba solo a la fuente de Android (10) y por eso no se devolvía el FM.
+
+## 1.0.65
+
+- Pruebas, «Servicio del radio»: «Buscar la lista de Maps y Waze» lee (sin cambiar nada) los programas propios del radio y muestra dónde nombran a las apps de navegación.
+
+## 1.0.64
+
+- Pruebas, «Servicio del radio»: «Buscar ajustes de navegación» muestra los ajustes internos de Android que hablan de navegación, GPS o mapas (solo lectura).
+
+## 1.0.63
+
+- Pruebas, «Servicio del radio»: «Probar bajar el FM» (manda la señal que usa el mapa, 111 = 1, dice una frase y la apaga), y campos «Orden» y «Valor» para mandar otra orden.
+
+## 1.0.62
+
+- Pruebas, «Servicio del radio»: ya no se anotan los toques en pantalla, la app al frente ni el dato [146], que cambiaban solos.
+
+## 1.0.61
+
+- Para que se oiga LetMeKnow, el radio calla lo que suena (FM o Bluetooth del carro) cambiando su fuente por medio del servicio propio del radio, y al terminar la devuelve. Ya no se toca el widget del FM, así que no se abre la bandeja ni se cierra la app que esté abierta. El widget queda solo de respaldo si el servicio no responde.
+- Pruebas, «Servicio del radio»: botón «Escuchar todo el servicio» para buscar cómo baja el FM cuando habla Google Maps.
+
+## 1.0.60
+
+- Pruebas, «Servicio del radio»: al volver de otra app, el registro sigue a la vista con lo que pasó mientras tanto.
+
+## 1.0.59
+
+- Pruebas, «Servicio del radio»: la fuente actual siempre arriba, solo se anotan los datos que cambian, y botón «Borrar registro».
+
+## 1.0.58
+
+- Pruebas: «Servicio del radio». Se conecta con el servicio propio del radio (com.syu.ms), muestra qué fuente de sonido está puesta y deja cambiarla por número, sin abrir ninguna pantalla.
+
+## 1.0.57
+
+- Se quita lo de la 1.0.55: la app que estaba abierta ya no se cierra y se vuelve a abrir.
+- Pruebas: «¿Qué orden manda ▶/⏸?» dice qué hay detrás del botón del widget del FM, y «Mandar la orden directo» la manda sin tocar el widget.
+
+## 1.0.56
+
+- Al pasar a otra conversación, la lectura en voz alta se detiene, y el botón «Voz alta» queda listo para leer la nueva (antes el primer toque solo detenía la anterior).
+
+## 1.0.55
+
+- Al pausar o volver a poner el FM, la app que estaba abierta vuelve al frente (el radio mostraba la bandeja de apps encima). Necesita el permiso «Saber si abrió la app del Bluetooth».
+
+## 1.0.54
+
+- Pruebas: botón «▶ Volver a poner el FM» debajo de «Sonar encima del FM»; pone el FM y el panel vuelve solo.
+
+## 1.0.53
+
+- Pruebas en los Ajustes del radio: «Sonar encima del FM», un botón por cada tipo de sonido de Android (navegación, alarma, llamada, timbre, notificación, asistente, accesibilidad, sistema, música…). Cada uno dice «Prueba N» sin pausar el FM, para saber cuáles se oyen encima.
+
+## 1.0.52
+
+- Con el FM sonando, después de que el FM se detiene la voz espera 0,5 s (antes 0,3 s), porque a veces aún cortaba el inicio.
+
+## 1.0.51
+
+- Se quita el silencio de la 1.0.50 (cortaba más).
+- Con el FM sonando, la voz espera a que el FM de verdad se detenga (su botón muestra ▶) y un momento más, en vez de 0,7 s fijos. Como mucho espera 1,5 s.
+
+## 1.0.50
+
+- El primer sonido después de un rato callado ya no pierde el inicio: antes va un silencio corto (0,3 s) que despierta la salida de sonido del radio. Los mensajes seguidos no esperan nada extra.
+
+## 1.0.49
+
+- Si se abrió la app del Bluetooth después de que el widget del radio mostró ⏸, LetMeKnow sabe que el FM ya no suena y no lo toca (el widget no se actualiza hasta que aparece la pantalla de inicio). Necesita el permiso nuevo «Saber si abrió la app del Bluetooth» (Acceso al uso), en la pantalla de LetMeKnow del radio.
+- La prueba del panel ahora se llama «Prueba: abrir Bluetooth» y ya no intenta refrescar el widget (el radio no lo permite).
+
+## 1.0.48
+
+- Panel de pruebas: «Prueba: abrir Bluetooth y refrescar». Abre la app del Bluetooth, lee el widget del radio, le pide que se actualice y lo lee otra vez, y deja escrito lo que vio.
+
+## 1.0.47
+
+- «Voz alta»: al llegar a un audio que tiene su botón ▶, lo reproduce en vez de decir «Un mensaje de voz», y cuando termina sigue con el siguiente mensaje.
+
+## 1.0.46
+
+- Con el FM sonando, LetMeKnow ahora se oye: antes de sonar, toca el botón ⏸ del widget del radio (escogido una vez en el panel), habla, y cuando todo queda en silencio lo toca otra vez para que el FM siga. Si el widget muestra ▶ (FM en pausa o Bluetooth sonando), no toca nada.
+
+## 1.0.45
+
+- Panel de pruebas: «¿Suena el FM?» lee si el botón del centro del widget muestra ▶ o ⏸.
+
+## 1.0.44
+
+- Se quita la pantalla invisible de la 1.0.43 (desincronizaba la voz y no devolvía el FM). El sonido vuelve a ser como en la 1.0.38: la voz también sale por el teléfono cuando está la app del Bluetooth.
+- Panel de pruebas: «Widget del radio». LetMeKnow guarda adentro el widget del FM, lee sus botones y los puede tocar, para ver si así se pausa y se vuelve a poner el FM.
+
+## 1.0.43
+
+- Con el FM sonando, LetMeKnow ahora se oye. Antes de sonar, pone al frente una pantalla suya invisible, y el radio le da el sonido; espera un momento a que el radio cambie, así no se corta. Cuando todo queda en silencio, la pantalla se va y vuelve lo que estaba antes, con su sonido.
+- Ya no intenta pausar las apps (no servía con el FM). Se quitan los botones 6 y 7 del panel de pruebas.
+
+## 1.0.42
+
+- Panel de pruebas: «6. Hablar en 5 s» (habla sin abrir nada) y «7. Completa en 5 s» (se pone al frente sin verse, habla y vuelve a abrir el radio).
+
+## 1.0.41
+
+- En la pantalla de LetMeKnow del radio hay un panel de pruebas, «Pruebas: pausar el radio». Muestra qué apps ve Android sonando y tiene cinco formas de pausar el FM, más «Hablar» para oír si la voz pasa.
+
+## 1.0.40
+
+- Un video que se pausó mientras LetMeKnow hablaba sigue en pausa si se abre la ventana, y vuelve a sonar cuando se cierra.
+
+## 1.0.39
+
+- Prueba: antes de hablar, LetMeKnow pausa lo que suena en el radio (el FM o una app de música) y lo vuelve a poner cuando termina, como cuando se pausa a mano. La app del Bluetooth no se pausa: ahí la voz sale por el teléfono.
+
+## 1.0.38
+
+- Se quita la prueba 1.0.37: el radio ya no pide el sonido.
+- Lo que el radio lee en voz alta (y los audios de los mensajes) también se le manda al teléfono, que lo suena por Bluetooth. Así se oye aunque esté abierta la app del Bluetooth del radio, que apaga el sonido de las demás apps.
+
+## 1.0.37
+
+- Prueba: mientras habla, LetMeKnow toma el sonido del radio por completo, como una app de música, y lo suelta al terminar.
+
+## 1.0.36
+
+- Se quitan las pruebas 1.0.34 y 1.0.35: el sonido vuelve a ser como en la 1.0.33 (la música del radio baja mientras LetMeKnow habla).
+
+## 1.0.35
+
+- Prueba: LetMeKnow le pide el sonido a la app del Bluetooth antes de hablar; la música se pausa mientras habla y sigue sola cuando termina.
+
+## 1.0.34
+
+- Prueba: LetMeKnow pide el sonido al radio antes de hablar, sonar o poner un audio, y la música baja el volumen mientras habla. Con la app del Bluetooth abierta todavía no se oía.
+
 ## 1.0.33
 
 - Al dictar una respuesta, el botón «Otra vez» ahora dice «Volver a dictar».

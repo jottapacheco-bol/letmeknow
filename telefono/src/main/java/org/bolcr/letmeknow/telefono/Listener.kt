@@ -118,6 +118,10 @@ class Listener : NotificationListenerService() {
             Protocol.OPEN -> open(msg.optString("key"))
             Protocol.REPLY -> reply(msg.optString("key"), msg.optString("text"))
             Protocol.MARK_READ -> markRead(msg.optString("key"))
+            Protocol.PLAY -> msg.optString("audio").takeIf { it.isNotEmpty() }
+                ?.let { runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }.getOrNull() }
+                ?.let { Echo.play(this, it, msg.optString("type")) }
+            Protocol.HUSH -> Echo.hush()
         }
     }
 
