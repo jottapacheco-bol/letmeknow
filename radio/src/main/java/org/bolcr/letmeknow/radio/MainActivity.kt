@@ -400,6 +400,8 @@ class MainActivity : Activity() {
         box.addView(text("Conecte con el FM sonando. Borre el registro, haga hablar a Google Maps y vea qué cambia.", 18f, look.soft, false))
         val syuLog = text("", 18f, look.ink, false)
         SyuLab.onLog = { syuLog.text = it }
+        // Coming back from another app (Google Maps), what was noted meanwhile shows again.
+        if (SyuLab.source != null) SyuLab.show()
         val number = EditText(this).apply {
             hint = "Número"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))

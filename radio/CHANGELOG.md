@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.60
+
+- Pruebas, «Servicio del radio»: al volver de otra app, el registro sigue a la vista con lo que pasó mientras tanto.
+
 ## 1.0.59
 
 - Pruebas, «Servicio del radio»: la fuente actual siempre arriba, solo se anotan los datos que cambian, y botón «Borrar registro».

@@ -47,7 +47,7 @@ object SyuLab {
         }
     }
 
-    private fun show() = onLog("Fuente ahora [0]: ${source ?: "?"}\n" + log.joinToString("\n"))
+    fun show() = onLog("Fuente ahora [0]: ${source ?: "?"}\n" + log.joinToString("\n"))
 
     /** Empties the list (what was already seen stays known, so only new changes show up). */
     fun clear() { log.clear(); show() }
