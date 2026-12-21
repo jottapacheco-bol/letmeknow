@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.71
+
+- Pruebas: «¿Quién cambia la app de navegación?» busca (sin cambiar nada) en el código del radio dónde se escoge la app de navegación y qué orden usa.
+
 ## 1.0.70
 
 - Pruebas: «Leer ajustes de navegación del radio» muestra (sin cambiar nada) qué app de navegación tiene escogida el radio y qué programas del radio la nombran.

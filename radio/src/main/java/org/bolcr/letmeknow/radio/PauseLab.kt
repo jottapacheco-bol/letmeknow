@@ -278,6 +278,25 @@ class PauseLab(private val c: Context) {
         return out.toString()
     }
 
+    /**
+     * Who changes the chosen navigation app (only reads): in the radio's programs that name it, each method that uses
+     * that setting, with the other words it uses and what it calls. Shows if there is an order we could send.
+     */
+    fun whoSetsNavi(): String {
+        val want = { s: String -> s.contains("navi.packagename") || s.contains("navi_app") }
+        val out = StringBuilder()
+        for (pkg in listOf("com.syu.ms", "com.syu.settings", "com.android.launcher6")) runCatching {
+            val a = c.packageManager.getApplicationInfo(pkg, 0)
+            java.util.zip.ZipFile(a.sourceDir).use { zip ->
+                val found = zip.entries().toList().filter { it.name.endsWith(".dex") }
+                    .flatMap { Dex.uses(zip.getInputStream(it).readBytes(), want) }
+                out.append("• $pkg: ${found.size}\n")
+                found.take(6).forEach { out.append("   ").append(it.take(300)).append('\n') }
+            }
+        }.onFailure { out.append("• $pkg: no se deja leer\n") }
+        return out.toString()
+    }
+
     /** Every string in a dex file (its string table). */
     private fun dexStrings(b: ByteArray): List<String> {
         fun u32(o: Int) = (b[o].toInt() and 255) or ((b[o + 1].toInt() and 255) shl 8) or
