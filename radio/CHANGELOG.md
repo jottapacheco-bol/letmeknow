@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.41
+
+- En la pantalla de LetMeKnow del radio hay un panel de pruebas, «Pruebas: pausar el radio». Muestra qué apps ve Android sonando y tiene cinco formas de pausar el FM, más «Hablar» para oír si la voz pasa.
+
 ## 1.0.40
 
 - Un video que se pausó mientras LetMeKnow hablaba sigue en pausa si se abre la ventana, y vuelve a sonar cuando se cierra.

@@ -36,7 +36,10 @@ class MainActivity : Activity() {
         RadioService.watchers.add(refresh)
     }
 
+    private val lab by lazy { PauseLab(this) }
+
     override fun onDestroy() {
+        lab.close()
         RadioService.watchers.remove(refresh)
         super.onDestroy()
     }
@@ -169,6 +172,8 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
             col.addView(card(box), spaced())
         }
+
+        col.addView(card(pauseLab()), spaced())
 
         val looks = row()
         listOf("Como el radio", "Claro", "Oscuro").forEachIndexed { i, name ->
@@ -325,6 +330,41 @@ class MainActivity : Activity() {
         background = look.round(if (look.dark) 0xFF181C22.toInt() else 0xFFFFFFFF.toInt(), 24, stroke = true)
         setPadding(look.px(26), look.px(22), look.px(26), look.px(22))
         addView(v)
+    }
+
+    /** Test bench: ways of pausing the FM so our voice is heard (see [PauseLab]). */
+    private fun pauseLab(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(text("Pruebas: pausar el radio", 22f, look.ink, true))
+        box.addView(text("Ponga el FM, toque un botón y luego «Hablar» para ver si se oye.", 18f, look.soft, false),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(6) })
+        val result = text("", 20f, look.ink, false)
+        val playing = text(lab.sessions(), 18f, look.soft, false)
+        fun line(vararg buttons: Pair<String, () -> String>) {
+            val r = row()
+            buttons.forEachIndexed { i, (label, act) ->
+                r.addView(pill(label, look.chip, look.ink) {
+                    result.text = act()
+                    playing.postDelayed({ playing.text = lab.sessions() }, 600)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = look.px(12) })
+            }
+            box.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
+        }
+        box.addView(row().apply {
+            addView(text("Qué suena ahora", 20f, look.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(pill("Ver", look.chip, look.ink) { playing.text = lab.sessions() })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(14) })
+        box.addView(playing)
+        line("1. Pausar apps" to { lab.sessionPause(play = false) }, "1. Play apps" to { lab.sessionPause(play = true) })
+        line("2. Tecla pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, "pausa") },
+            "2. Tecla play" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, "play") })
+        line("3. Tecla play/pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pausa") })
+        line("4. Tomar el sonido" to { lab.takeSound() }, "4. Soltarlo" to { lab.release() })
+        line("5. Abrir Bluetooth" to { lab.openBluetooth() }, "5. Abrir radio" to { lab.openRadio() })
+        box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(16) })
+        box.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+        return box
     }
 
     private fun spaced() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(18) }
