@@ -15,13 +15,7 @@ class PauseLab(private val c: Context) {
     private var focus: AudioFocusRequest? = null
     private var voice: MediaPlayer? = null
 
-    /** The navigation app the radio has chosen now (its system property), or null when it can't be read. */
-    fun naviApp(): String? = runCatching {
-        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-            .invoke(null, "sys.navi.packagename") as? String
-    }.getOrNull()
-
-    fun naviLine(): String = when (val n = naviApp()) {
+    fun naviLine(): String = when (val n = FmWidget.naviApp()) {
         null, "" -> "App de navegación del radio: ninguna"
         c.packageName -> "App de navegación del radio: LetMeKnow ✓"
         GOOGLE_MAPS -> "App de navegación del radio: Google Maps"
@@ -31,7 +25,7 @@ class PauseLab(private val c: Context) {
     /** Makes [pkg] the radio's navigation app: main cmd 9 with its name, what the radio's Settings page sends. */
     fun setNavi(pkg: String): String =
         if (!Syu.ready) "El servicio del radio no está conectado."
-        else if (Syu.sendText(Syu.MAIN, NAVI_CMD, pkg)) "Orden mandada."
+        else if (Syu.sendText(Syu.MAIN, FmWidget.NAVI_CMD, pkg)) "Orden mandada."
         else "La orden falló."
 
     /** One way of sounding over the FM: a kind of sound as Android names it, and the turn it asks for (or none). */
@@ -93,7 +87,5 @@ class PauseLab(private val c: Context) {
 
     companion object {
         const val GOOGLE_MAPS = "com.google.android.apps.maps"
-        /** The radio service's order (main module) that chooses the navigation app, found in the radio's Settings. */
-        private const val NAVI_CMD = 9
     }
 }

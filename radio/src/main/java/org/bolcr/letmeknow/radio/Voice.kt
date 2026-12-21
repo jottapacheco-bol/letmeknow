@@ -218,7 +218,7 @@ class Speaker(context: Context) {
             ring = ring ?: RingtoneManager.getRingtone(app, uri)
             ring?.apply {
                 audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
                 play()
@@ -233,7 +233,7 @@ class Speaker(context: Context) {
             tone?.release()
             tone = MediaPlayer().apply {
                 setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build())
                 setDataSource(file.path)

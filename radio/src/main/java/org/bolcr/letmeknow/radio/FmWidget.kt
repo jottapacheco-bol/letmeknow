@@ -18,10 +18,10 @@ import android.widget.ImageView
 import android.widget.TextView
 
 /**
- * The radio's FM keeps the speakers while it plays, lets nothing of ours through, and obeys no pause from outside
- * except its own home-screen widget. So LetMeKnow keeps that widget inside itself (chosen once on the radio's screen):
- * before anything of ours sounds, if its middle button shows ⏸ it is pressed (the FM pauses), and once everything is
- * quiet it is pressed again. With the button on ▶ (FM paused, or the Bluetooth playing) nothing is touched.
+ * Gets our sounds heard over what the radio plays. First choice: for a moment LetMeKnow is the radio's navigation app
+ * and asks for a lowering turn, so the radio lowers the FM or the car's Bluetooth like it does for maps. If its
+ * service doesn't answer, the FM is paused (its source switched to none, or as a last resort its home-screen widget,
+ * kept inside LetMeKnow) and played again once everything is quiet.
  */
 object FmWidget {
     private const val HOST_ID = 4780
@@ -180,6 +180,13 @@ object FmWidget {
     fun hold(c: Context) {
         quietChecks = 0
         if (holding) return
+        // First choice: the radio lowers what plays (FM or the car's Bluetooth) under our sound, as it does for maps.
+        if (duck(c)) {
+            holding = true
+            readyAt = SystemClock.uptimeMillis() + DUCK_MS
+            main.postDelayed(::check, DUCK_MS + CHECK_MS)
+            return
+        }
         val s = Syu.source
         // Only the FM is quieted this way: with the car's Bluetooth the phone says it too and lowers its own music.
         if (Syu.ready && s == Syu.FM && Syu.setSource(0)) {
@@ -210,6 +217,56 @@ object FmWidget {
         main.postDelayed(::flush, wait)
     }
 
+    // ---------------------------------------------------------------- lowering instead of pausing
+
+    private var focus: android.media.AudioFocusRequest? = null
+    private var audio: android.media.AudioManager? = null
+    /** The navigation app the radio had chosen before we took its place (given back when we're done). */
+    private var naviBefore: String? = null
+    /** LetMeKnow's own package name, noted when we first lower. */
+    private var appId: String? = null
+
+    /**
+     * Makes LetMeKnow the radio's navigation app for a moment (it forgets the choice on restart, and maps take it
+     * back when they come to the front) and asks Android for a turn that lowers others: the radio's service then
+     * lowers the FM or the Bluetooth under our sound. False when the service doesn't take it (then we pause).
+     */
+    private fun duck(c: Context): Boolean {
+        if (!Syu.ready) return false
+        val mine = c.packageName
+        appId = mine
+        val before = naviApp()
+        if (before != mine && !Syu.sendText(Syu.MAIN, NAVI_CMD, mine)) return false
+        val am = c.getSystemService(android.media.AudioManager::class.java) ?: return false
+        val r = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener { }
+            .build()
+        val granted = runCatching { am.requestAudioFocus(r) }.getOrNull() == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        naviBefore = before
+        if (!granted) { giveBack(mine); return false }
+        focus = r
+        audio = am
+        return true
+    }
+
+    /** Our turn ends, and the navigation app the radio had (a map) is chosen again, if we still hold its place. */
+    private fun giveBack(mine: String) {
+        focus?.let { f -> runCatching { audio?.abandonAudioFocusRequest(f) } }
+        focus = null
+        val before = naviBefore
+        naviBefore = null
+        if (!before.isNullOrEmpty() && before != mine && naviApp() == mine) Syu.sendText(Syu.MAIN, NAVI_CMD, before)
+    }
+
+    /** The navigation app the radio has chosen now (its system property), or null when it can't be read. */
+    fun naviApp(): String? = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "sys.navi.packagename") as? String
+    }.getOrNull()
+
     /** The source that played before we switched it to none (null when the widget was used instead). */
     private var mutedFrom: Int? = null
 
@@ -239,6 +296,7 @@ object FmWidget {
         quietChecks = if (runCatching { sounding() }.getOrDefault(false)) 0 else quietChecks + 1
         if (quietChecks < QUIET_CHECKS) { main.postDelayed(::check, CHECK_MS); return }
         holding = false
+        if (focus != null) { appId?.let { giveBack(it) }; return }
         // The source back, only if it is still none, or Android's own (our sound itself makes the radio switch to
         // it): any other one, the pastor chose meanwhile.
         mutedFrom?.let { from -> if (Syu.source == 0 || Syu.source == Syu.ANDROID) Syu.setSource(from) }
@@ -259,6 +317,10 @@ object FmWidget {
     /** The longest wait for the FM to stop after the pause, and the margin after its widget shows ▶. */
     private const val MAX_WAIT_MS = 1_500L
     private const val MARGIN_MS = 500L
+    /** After asking for a lowering turn, a moment for the radio to lower what plays before our sound starts. */
+    private const val DUCK_MS = 300L
+    /** The radio service's order (main module) that chooses its navigation app, as its Settings page sends it. */
+    const val NAVI_CMD = 9
     private const val CHECK_MS = 400L
     /** About 1.2 s of quiet before the FM plays again. */
     private const val QUIET_CHECKS = 3
