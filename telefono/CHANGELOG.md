@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.1.0
+
+- El radio ya baja la música del Bluetooth él solo, así que «Decir también por el teléfono» (el eco) viene apagado. Queda como respaldo en los ajustes.
+
 ## 1.0.18
 
 - Al leer varios mensajes seguidos en voz alta por el Bluetooth, cada uno espera a que termine el anterior en vez de cortarlo.

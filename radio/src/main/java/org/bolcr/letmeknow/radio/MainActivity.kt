@@ -36,8 +36,6 @@ class MainActivity : Activity() {
         RadioService.watchers.add(refresh)
     }
 
-    private val lab by lazy { PauseLab(this) }
-
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -45,7 +43,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        lab.close()
         // The widget lives on in the background, without a place on this screen.
         FmWidget.view?.let { (it.parent as? ViewGroup)?.removeView(it) }
         RadioService.watchers.remove(refresh)
@@ -184,7 +181,8 @@ class MainActivity : Activity() {
             col.addView(card(box), spaced())
         }
 
-        col.addView(card(pauseLab()), spaced())
+        // The FM's widget is only the last resort for getting heard; it is chosen once, here, when none is.
+        if (FmWidget.start(this) == null) col.addView(card(widgetChoice()), spaced())
 
         val looks = row()
         listOf("Como el radio", "Claro", "Oscuro").forEachIndexed { i, name ->
@@ -343,69 +341,18 @@ class MainActivity : Activity() {
         addView(v)
     }
 
-    /** Test bench: ways of pausing the FM so our voice is heard (see [PauseLab]). */
-    private fun pauseLab(): View {
+    /** Choosing the FM's widget, the last resort for pausing it when the radio doesn't lower it ([FmWidget]). */
+    private fun widgetChoice(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(text("Pruebas del sonido", 22f, look.ink, true))
-        val wide = { top: Int -> LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(top) } }
-        val heard = text("", 20f, look.ink, false)
-        fun line(vararg buttons: Pair<String, () -> Unit>) {
-            val r = row()
-            buttons.forEachIndexed { i, (label, act) ->
-                r.addView(pill(label, look.chip, look.ink) { act() },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = look.px(12) })
-            }
-            box.addView(r, wide(12))
-        }
-        // 1. Make LetMeKnow the radio's navigation app (as the radio's hidden Settings page does), or give it back.
-        box.addView(text("1. App de navegación del radio", 20f, look.ink, true), wide(14))
-        val navi = text(lab.naviLine(), 18f, look.soft, false)
-        box.addView(navi)
-        fun choose(pkg: String) {
-            heard.text = lab.setNavi(pkg)
-            navi.postDelayed({ navi.text = lab.naviLine() }, 800)
-        }
-        line("Hacer a LetMeKnow la app de navegación" to { choose(packageName) })
-        line("Devolver a Google Maps" to { choose(PauseLab.GOOGLE_MAPS) })
-        // 2. With the FM playing, each kind of sound: the pastor says which one lowers the FM instead of stopping it.
-        box.addView(text("2. Sonar encima del FM", 20f, look.ink, true), wide(20))
-        box.addView(text("Con el FM sonando, toque cada prueba y anote si el FM baja, se para o no pasa nada.", 18f, look.soft, false))
-        lab.ways.withIndex().chunked(2).forEach { pair ->
-            line(*pair.map { (i, way) ->
-                "${i + 1}. ${way.name}" to {
-                    heard.text = "Preparando la prueba ${i + 1}…"
-                    lab.over(i + 1, way) { heard.text = it }
-                }
-            }.toTypedArray())
-        }
-        // Plays the FM again between tests through the radio's service (nothing opens); the widget only as a fallback.
-        line("▶ Volver a poner el FM" to {
-            heard.text = when {
-                Syu.ready && Syu.setSource(Syu.FM) -> "FM puesto."
-                FmWidget.playing() == true -> "El FM ya está sonando."
-                FmWidget.press() -> "FM puesto con el widget."
-                else -> "No pude poner el FM."
-            }
-        })
-        box.addView(heard, wide(10))
-        // What the radio's service says meanwhile: [0] is the source, [111] goes to 1 while navigation speaks.
-        box.addView(text("Lo que dice el servicio del radio ([111] = 1 cuando habla la navegación)", 18f, look.soft, false), wide(16))
-        val syuLog = text("", 18f, look.ink, false)
-        Syu.onLog = { syuLog.text = it }
-        if (Syu.source != null) Syu.show()
-        line("Borrar registro" to { Syu.clear() })
-        box.addView(syuLog, wide(10))
-        // The FM's widget is only the fallback for pausing; it is chosen here once.
-        if (FmWidget.start(this) == null) {
-            box.addView(text("Escoja el widget del radio:", 18f, look.soft, false), wide(20))
-            FmWidget.providers(this).take(4).forEach { p ->
-                box.addView(pill("Usar: " + FmWidget.name(this, p), look.chip, look.ink) {
-                    val (id, ok) = FmWidget.bind(this, p)
-                    if (ok) { FmWidget.start(this); build() }
-                    else runCatching { startActivityForResult(FmWidget.askIntent(id, p), FmWidget.ASK) }
-                        .onFailure { heard.text = "El radio no deja usar widgets: ${it.message}" }
-                }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) }, wide(10))
-            }
+        box.addView(text("Escoja el widget del FM", 20f, look.ink, true))
+        box.addView(text("Se usa solo si el radio no deja bajar el FM.", 18f, look.soft, false))
+        FmWidget.providers(this).take(4).forEach { p ->
+            box.addView(pill(FmWidget.name(this, p), look.chip, look.ink) {
+                val (id, ok) = FmWidget.bind(this, p)
+                if (ok) { FmWidget.start(this); build() }
+                else runCatching { startActivityForResult(FmWidget.askIntent(id, p), FmWidget.ASK) }
+            }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         }
         return box
     }

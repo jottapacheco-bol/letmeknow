@@ -39,8 +39,8 @@ object Choices {
 
     fun setOpenOnUnlock(c: Context, on: Boolean) = prefs(c).edit().putBoolean(OPEN_ON_UNLOCK, on).apply()
 
-    /** The phone also plays, through Bluetooth only, what the radio says aloud ([Echo]; on unless turned off). */
-    fun echo(c: Context): Boolean = prefs(c).getBoolean(ECHO, true)
+    /** The phone also plays, through Bluetooth only, what the radio says aloud ([Echo]; off unless turned on: the radio lowers the Bluetooth by itself since 1.1.0). */
+    fun echo(c: Context): Boolean = prefs(c).getBoolean(ECHO, false)
 
     fun setEcho(c: Context, on: Boolean) = prefs(c).edit().putBoolean(ECHO, on).apply()
 }

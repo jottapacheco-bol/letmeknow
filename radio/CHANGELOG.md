@@ -1,5 +1,11 @@
 # LetMeKnow del radio
 
+## 1.1.0
+
+- LetMeKnow ya se oye encima del FM y de la música del Bluetooth del carro sin pararlos: el radio les baja el volumen mientras suena la voz, el tono o un audio, igual que con Google Maps. Al terminar, el radio vuelve a tener a Maps como app de navegación.
+- Si el radio no deja bajar el volumen, el FM se pausa sin abrir nada y vuelve después.
+- Se quitó el panel de pruebas del sonido. El widget del FM solo se pide si no hay uno escogido.
+
 ## 1.0.74
 
 - El FM y la música del Bluetooth del carro ya no se paran: bajan el volumen mientras suena LetMeKnow (voz, tono y audios), como con Google Maps. Para eso LetMeKnow es por un momento la app de navegación del radio, y al terminar se devuelve la que estaba (Maps).
