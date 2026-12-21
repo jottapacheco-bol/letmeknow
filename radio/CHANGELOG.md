@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.64
+
+- Pruebas, «Servicio del radio»: «Buscar ajustes de navegación» muestra los ajustes internos de Android que hablan de navegación, GPS o mapas (solo lectura).
+
 ## 1.0.63
 
 - Pruebas, «Servicio del radio»: «Probar bajar el FM» (manda la señal que usa el mapa, 111 = 1, dice una frase y la apaga), y campos «Orden» y «Valor» para mandar otra orden.

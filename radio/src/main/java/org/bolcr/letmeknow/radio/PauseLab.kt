@@ -164,6 +164,31 @@ class PauseLab(private val c: Context) {
         }.apply { isDaemon = true }.start()
     }
 
+    /**
+     * Android's own settings tables (anyone may read them) whose name or value speaks of navigation, GPS or maps:
+     * the radio may keep there the list of apps whose sound lowers the FM.
+     */
+    fun navSettings(): String {
+        val words = Regex("(?i)nav|gps|map|waze|mix|duck")
+        val out = StringBuilder()
+        for (table in listOf("system", "global", "secure")) {
+            runCatching {
+                c.contentResolver.query(android.net.Uri.parse("content://settings/$table"), arrayOf("name", "value"), null, null, null)?.use { cur ->
+                    var n = 0
+                    while (cur.moveToNext()) {
+                        n++
+                        val name = cur.getString(0) ?: continue
+                        val value = cur.getString(1) ?: ""
+                        if (words.containsMatchIn(name) || words.containsMatchIn(value))
+                            out.append("$table: $name = ${value.take(200)}\n")
+                    }
+                    out.append("($table: $n ajustes leídos)\n")
+                }
+            }.onFailure { out.append("$table: no se deja leer (${it.message})\n") }
+        }
+        return out.toString().ifBlank { "No encontré nada." }
+    }
+
     fun close() {
         release()
         voice?.release()
