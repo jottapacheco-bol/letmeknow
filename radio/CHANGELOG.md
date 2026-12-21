@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.56
+
+- Al pasar a otra conversación, la lectura en voz alta se detiene, y el botón «Voz alta» queda listo para leer la nueva (antes el primer toque solo detenía la anterior).
+
 ## 1.0.55
 
 - Al pausar o volver a poner el FM, la app que estaba abierta vuelve al frente (el radio mostraba la bandeja de apps encima). Necesita el permiso «Saber si abrió la app del Bluetooth».
