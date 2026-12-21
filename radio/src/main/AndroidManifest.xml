@@ -67,6 +67,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Test: invisible, at the front only while it speaks (panel of the radio's screen). -->
+        <activity
+            android:name=".FrontVoice"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".RadioService"
             android:exported="false"

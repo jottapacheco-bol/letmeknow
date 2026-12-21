@@ -94,11 +94,11 @@ class PauseLab(private val c: Context) {
     }
 
     /** Says a short sentence the same way LetMeKnow reads, to hear whether it gets through now. */
-    fun speak(done: (String) -> Unit) {
+    fun speak(ended: () -> Unit = {}, done: (String) -> Unit) {
         Thread {
             val file = CloudVoice(c).say("Prueba de LetMeKnow. ¿Me oye?", CloudVoice.MALE)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (file == null) { done("✗ La voz de Google no respondió."); return@post }
+                if (file == null) { done("✗ La voz de Google no respondió."); ended(); return@post }
                 voice?.release()
                 voice = runCatching {
                     MediaPlayer().apply {
@@ -106,12 +106,13 @@ class PauseLab(private val c: Context) {
                             .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                         setDataSource(file.path)
-                        setOnCompletionListener { it.release(); if (voice === it) voice = null }
+                        setOnCompletionListener { it.release(); if (voice === it) voice = null; ended() }
                         prepare()
                         start()
                     }
                 }.getOrNull()
                 done(if (voice != null) "Hablando ahora." else "✗ No se pudo reproducir.")
+                if (voice == null) ended()
             }
         }.apply { isDaemon = true }.start()
     }

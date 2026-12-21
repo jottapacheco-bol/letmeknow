@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.42
+
+- Panel de pruebas: «6. Hablar en 5 s» (habla sin abrir nada) y «7. Completa en 5 s» (se pone al frente sin verse, habla y vuelve a abrir el radio).
+
 ## 1.0.41
 
 - En la pantalla de LetMeKnow del radio hay un panel de pruebas, «Pruebas: pausar el radio». Muestra qué apps ve Android sonando y tiene cinco formas de pausar el FM, más «Hablar» para oír si la voz pasa.
