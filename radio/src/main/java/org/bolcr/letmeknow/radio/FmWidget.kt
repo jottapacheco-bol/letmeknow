@@ -248,7 +248,7 @@ object FmWidget {
 
     /** The longest wait for the FM to stop after the pause, and the margin after its widget shows ▶. */
     private const val MAX_WAIT_MS = 1_500L
-    private const val MARGIN_MS = 300L
+    private const val MARGIN_MS = 500L
     private const val CHECK_MS = 400L
     /** About 1.2 s of quiet before the FM plays again. */
     private const val QUIET_CHECKS = 3

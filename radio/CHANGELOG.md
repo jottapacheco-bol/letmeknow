@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.52
+
+- Con el FM sonando, después de que el FM se detiene la voz espera 0,5 s (antes 0,3 s), porque a veces aún cortaba el inicio.
+
 ## 1.0.51
 
 - Se quita el silencio de la 1.0.50 (cortaba más).
