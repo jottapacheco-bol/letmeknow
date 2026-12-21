@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- "Responder": dictating the answer. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Knowing when the car's Bluetooth app was opened (the FM widget doesn't show it until the home screen does). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <!-- The speech recognizer and the voice for reading aloud. -->
     <queries>

@@ -93,6 +93,9 @@ class MainActivity : Activity() {
         col.addView(card(permission("Pausar el video al abrir un mensaje", MediaWatch.allowed(this)) {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
         }), spaced())
+        col.addView(card(permission("Saber si abrió la app del Bluetooth", FmWidget.usageAllowed(this)) {
+            runCatching { startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        }), spaced())
 
         // Everything silenced for a while (one conversation is silenced holding its bubble).
         val quiet = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -387,7 +390,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         }
         line("Leer botones" to { FmWidget.buttons() }, "¿Suena el FM?" to { FmWidget.state() })
-        line("Prueba: abrir Bluetooth y refrescar" to {
+        line("Prueba: abrir Bluetooth" to {
             // Opens the Bluetooth app from here (no home screen in between), then reads the widget, asks it to
             // refresh and reads it again; the lines stay written here for when the pastor comes back.
             val log = StringBuilder()
@@ -396,9 +399,7 @@ class MainActivity : Activity() {
             note("Antes: el widget dice " + read())
             lab.openBluetooth()
             playing.postDelayed({
-                note("Con el Bluetooth abierto (3 s): " + read())
-                note(if (FmWidget.refresh(this)) "Pedí refrescar el widget." else "No pude pedir el refresco.")
-                playing.postDelayed({ note("Después de refrescar (2 s): " + read()) }, 2_000)
+                note("Con el Bluetooth abierto (3 s): " + read() + " — " + FmWidget.state())
             }, 3_000)
             "Abriendo el Bluetooth…"
         })

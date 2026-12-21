@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.49
+
+- Si se abrió la app del Bluetooth después de que el widget del radio mostró ⏸, LetMeKnow sabe que el FM ya no suena y no lo toca (el widget no se actualiza hasta que aparece la pantalla de inicio). Necesita el permiso nuevo «Saber si abrió la app del Bluetooth» (Acceso al uso), en la pantalla de LetMeKnow del radio.
+- La prueba del panel ahora se llama «Prueba: abrir Bluetooth» y ya no intenta refrescar el widget (el radio no lo permite).
+
 ## 1.0.48
 
 - Panel de pruebas: «Prueba: abrir Bluetooth y refrescar». Abre la app del Bluetooth, lee el widget del radio, le pide que se actualice y lo lee otra vez, y deja escrito lo que vio.

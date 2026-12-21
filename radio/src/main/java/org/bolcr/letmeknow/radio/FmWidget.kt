@@ -43,11 +43,58 @@ object FmWidget {
 
     private fun prefs(c: Context) = c.getSharedPreferences("widget-lab", Context.MODE_PRIVATE)
 
-    private fun host(c: Context) = host ?: AppWidgetHost(c.applicationContext, HOST_ID).also { host = it }
+    private fun host(c: Context) = host ?: object : AppWidgetHost(c.applicationContext, HOST_ID) {
+        // Notes each time the widget is drawn again, to know whether the Bluetooth app was opened after it.
+        override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView =
+            object : AppWidgetHostView(context) {
+                override fun updateAppWidget(remoteViews: android.widget.RemoteViews?) {
+                    super.updateAppWidget(remoteViews)
+                    // Only a change of ▶/⏸ counts: the widget may be drawn again for other things (the clock).
+                    val now = shows(this)
+                    if (now != lastShown) { lastShown = now; updatedAt = System.currentTimeMillis() }
+                }
+            }
+    }.also { host = it }
+
+    /** When the widget's middle button last changed (▶/⏸), and what it showed then. */
+    private var updatedAt = 0L
+    private var lastShown: Boolean? = null
+    private var app: Context? = null
+
+    /** LetMeKnow may see which apps were opened (Android's «Acceso al uso»). */
+    fun usageAllowed(c: Context): Boolean = runCatching {
+        val ops = c.getSystemService(android.app.AppOpsManager::class.java)
+        @Suppress("DEPRECATION")
+        ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) ==
+            android.app.AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
+    /**
+     * The car's Bluetooth app came to the front after the widget was last drawn: the FM no longer plays, though the
+     * widget (drawn again only when the home screen shows) still says ⏸.
+     */
+    fun bluetoothSince(): Boolean {
+        val c = app ?: return false
+        val bt = CarAudio.packageName(c) ?: return false
+        return runCatching {
+            val usage = c.getSystemService(android.app.usage.UsageStatsManager::class.java)
+            val events = usage.queryEvents(updatedAt.coerceAtLeast(1) - 1_000, System.currentTimeMillis())
+            val e = android.app.usage.UsageEvents.Event()
+            var opened = false
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e)
+                @Suppress("DEPRECATION")
+                if (e.packageName == bt && e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND &&
+                    e.timeStamp >= updatedAt) opened = true
+            }
+            opened
+        }.getOrDefault(false)
+    }
 
     /** Loads the chosen widget (when the radio starts, and after choosing it). */
     fun start(c: Context): AppWidgetHostView? {
         val app = c.applicationContext
+        this.app = app
         val id = prefs(app).getInt(KEY, -1).takeIf { it >= 0 } ?: return null
         val info = AppWidgetManager.getInstance(app).getAppWidgetInfo(id) ?: return null
         val h = host(app)
@@ -99,16 +146,16 @@ object FmWidget {
         return out.toString().ifBlank { "El widget no tiene botones que se puedan leer." }
     }
 
-    fun state(): String = when (playing()) {
-        true -> "El botón muestra ⏸: el FM está sonando."
+    fun state(): String = when (shows()) {
+        true -> if (bluetoothSince()) "El botón muestra ⏸, pero después se abrió el Bluetooth: el FM no suena." else "El botón muestra ⏸: el FM está sonando."
         false -> "El botón muestra ▶: el FM está en pausa."
         null -> "No pude leer el botón."
     }
 
     // ---------------------------------------------------------------- the middle button
 
-    private fun middle(): ImageView? {
-        val v = view ?: return null
+    private fun middle(v: View? = view): ImageView? {
+        v ?: return null
         var button: ImageView? = null
         walk(v) { if (button == null && it is ImageView && it.isClickable && entry(it).contains("close")) button = it }
         return button
@@ -118,8 +165,11 @@ object FmWidget {
      * Whether the FM plays, by the middle button's picture: ⏸ (two bars) has its centre empty, ▶ (a triangle) has it
      * filled. Null when it can't tell.
      */
-    fun playing(): Boolean? {
-        val d = middle()?.drawable ?: return null
+    fun playing(): Boolean? = shows()?.let { it && !bluetoothSince() }
+
+    /** What the middle button shows: true for ⏸. */
+    private fun shows(root: View? = view): Boolean? {
+        val d = middle(root)?.drawable ?: return null
         val w = d.intrinsicWidth.takeIf { it > 0 } ?: 64
         val h = d.intrinsicHeight.takeIf { it > 0 } ?: 64
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -133,19 +183,6 @@ object FmWidget {
         bmp.recycle()
         return filled < 3
     }
-
-    /**
-     * Asks the widget's app to draw it again with the FM's state of now (as the home screen gets when it shows): the
-     * copy kept here is otherwise only updated when the home screen appears.
-     */
-    fun refresh(c: Context): Boolean = runCatching {
-        val id = view?.appWidgetId ?: return false
-        val info = AppWidgetManager.getInstance(c).getAppWidgetInfo(id) ?: return false
-        c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-            .setComponent(info.provider)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)))
-        true
-    }.getOrDefault(false)
 
     /** Presses the middle button (pause or play, whichever it shows). */
     fun press(): Boolean = middle()?.performClick() == true
