@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.72
+
+- Pruebas: «¿Qué orden escoge la navegación?» muestra (sin cambiar nada) qué orden usan los Ajustes del radio para escoger la app de navegación, y dónde la usa el servicio del radio.
+
 ## 1.0.71
 
 - Pruebas: «¿Quién cambia la app de navegación?» busca (sin cambiar nada) en el código del radio dónde se escoge la app de navegación y qué orden usa.

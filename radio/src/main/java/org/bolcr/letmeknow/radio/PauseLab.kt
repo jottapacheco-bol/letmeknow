@@ -297,6 +297,27 @@ class PauseLab(private val c: Context) {
         return out.toString()
     }
 
+    /**
+     * The order behind the radio's navigation app page (only reads): what the Settings' setNaviPackageName sends, and
+     * in the radio's service who uses the chosen app (callers of aj.b, the reader, and h.d, the setter). Names come
+     * from this radio's build of those programs.
+     */
+    fun naviOrder(): String {
+        val out = StringBuilder()
+        fun look(pkg: String, match: (Dex.Method) -> Boolean) = runCatching {
+            val a = c.packageManager.getApplicationInfo(pkg, 0)
+            java.util.zip.ZipFile(a.sourceDir).use { zip ->
+                val found = zip.entries().toList().filter { it.name.endsWith(".dex") }
+                    .flatMap { Dex.scan(zip.getInputStream(it).readBytes(), match) }
+                out.append("• $pkg: ${found.size}\n")
+                found.take(8).forEach { out.append("   ").append(it.toString().take(300)).append('\n') }
+            }
+        }.onFailure { out.append("• $pkg: no se deja leer\n") }
+        look("com.syu.settings") { it.name == "setNaviPackageName" }
+        look("com.syu.ms") { m -> m.calls.any { it == "aj.b" || it == "h.d" } }
+        return out.toString()
+    }
+
     /** Every string in a dex file (its string table). */
     private fun dexStrings(b: ByteArray): List<String> {
         fun u32(o: Int) = (b[o].toInt() and 255) or ((b[o + 1].toInt() and 255) shl 8) or
