@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.44
+
+- Se quita la pantalla invisible de la 1.0.43 (desincronizaba la voz y no devolvía el FM). El sonido vuelve a ser como en la 1.0.38: la voz también sale por el teléfono cuando está la app del Bluetooth.
+- Panel de pruebas: «Widget del radio». LetMeKnow guarda adentro el widget del FM, lee sus botones y los puede tocar, para ver si así se pausa y se vuelve a poner el FM.
+
 ## 1.0.43
 
 - Con el FM sonando, LetMeKnow ahora se oye. Antes de sonar, pone al frente una pantalla suya invisible, y el radio le da el sonido; espera un momento a que el radio cambie, así no se corta. Cuando todo queda en silencio, la pantalla se va y vuelve lo que estaba antes, con su sonido.

@@ -37,9 +37,17 @@ class MainActivity : Activity() {
     }
 
     private val lab by lazy { PauseLab(this) }
+    private val widgets by lazy { WidgetLab(this) }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WidgetLab.ASK) build()
+    }
 
     override fun onDestroy() {
         lab.close()
+        widgets.stop()
         RadioService.watchers.remove(refresh)
         super.onDestroy()
     }
@@ -361,6 +369,26 @@ class MainActivity : Activity() {
         line("3. Tecla play/pausa" to { lab.key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pausa") })
         line("4. Tomar el sonido" to { lab.takeSound() }, "4. Soltarlo" to { lab.release() })
         line("5. Abrir Bluetooth" to { lab.openBluetooth() }, "5. Abrir radio" to { lab.openRadio() })
+        // The FM's own widget, kept here: read its buttons and press them.
+        box.addView(text("Widget del radio", 20f, look.ink, true),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
+        widgets.show(this)?.let { w ->
+            (w.parent as? ViewGroup)?.removeView(w)
+            box.addView(w, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.px(300)).apply { topMargin = look.px(10) })
+        } ?: box.addView(text("Escoja el widget del radio:", 18f, look.soft, false))
+        widgets.providers().take(4).forEach { p ->
+            box.addView(pill("Usar: " + widgets.name(p), if (widgets.looksLikeRadio(p)) look.chip else look.chip, look.ink) {
+                val (id, ok) = widgets.bind(p)
+                if (ok) build() else runCatching { startActivityForResult(widgets.askIntent(id, p), WidgetLab.ASK) }
+                    .onFailure { result.text = "El radio no deja usar widgets: ${it.message}" }
+            }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+        }
+        line("Leer botones" to { widgets.buttons() }, "Tocar play/pausa" to {
+            widgets.press("play").takeUnless { it.startsWith("No ") } ?: widgets.press("pause")
+        })
+        line("Botón 1" to { widgets.press(null, 0) }, "Botón 2" to { widgets.press(null, 1) },
+            "Botón 3" to { widgets.press(null, 2) }, "Botón 4" to { widgets.press(null, 3) })
         box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(16) })
         box.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })

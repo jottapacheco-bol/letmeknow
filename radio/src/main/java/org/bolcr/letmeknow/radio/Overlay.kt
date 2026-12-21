@@ -1639,8 +1639,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     init {
         speaker.echo = { bytes -> echo(bytes, "audio/mpeg") }
         speaker.hush = { hush() }
-        // The radio's own app plays again only when nothing of ours sounds or waits to.
-        Front.sounding = { busy() || speaker.chiming || queue.isNotEmpty() || settling.isNotEmpty() }
     }
 
     /**
@@ -1674,10 +1672,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val r = ready
         if (r == null || r.first != audioId(n)) { waitingAudio = audioId(n); preload(n); return }
         speaker.stop()
-        Front.hold(context)
         r.second.setOnCompletionListener { it.seekTo(0); main.post { next() } }
-        n.audio?.let { echo(it, n.audioType) }
-        Front.whenReady { runCatching { r.second.start() }.onFailure { main.post { next() } } }
+        runCatching { r.second.start() }.onSuccess { n.audio?.let { echo(it, n.audioType) } }.onFailure { main.post { next() } }
     }
 
     /** The window closed: what waited is read now, in the order it came. */
@@ -1842,15 +1838,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 hush()
             } else {
                 speaker.stop()
-                Front.hold(context)
+                mp.start()
                 // The phone has no "go on from here": it starts over only from the beginning.
                 if (mp.currentPosition < 500) n.audio?.let { echo(it, n.audioType) }
+                if (fill.isPaused) fill.resume() else fill.start()
                 playing(true)
-                Front.whenReady {
-                    if (player !== mp) return@whenReady
-                    runCatching { mp.start() }
-                    if (fill.isPaused) fill.resume() else fill.start()
-                }
             }
         }
         return r
