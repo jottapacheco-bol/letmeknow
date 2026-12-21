@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.2
+
+- Modo compacto: al sostener la campana, las conversaciones salen abiertas, con su nombre, y un solo toque abre la que escoja. Menos toques mientras maneja.
+
 ## 1.1.1
 
 - Modo compacto (Ajustes del radio, tarjeta «Burbujas»): en vez de una burbuja por persona sale una sola, la de LetMeKnow, con la campana y un numerito de cuántas conversaciones hay sin leer.

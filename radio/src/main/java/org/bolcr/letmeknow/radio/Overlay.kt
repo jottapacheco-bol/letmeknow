@@ -164,8 +164,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         var first = true
         val compact = Settings.compact(context)
         if (!compact) spread = false
-        // The one that just arrived comes in whole, with its name, and folds in 5 seconds.
-        if (arrived != null) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
+        // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
+        // compact bubble, they all show their names already).
+        if (arrived != null && !spread) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
         // Compact: LetMeKnow's own bubble, always first, counting conversations. Folded it is the bell; a new message
         // opens it with who wrote for 5 seconds. Held, every conversation comes out under it ([spread]) until it is
         // touched again.
@@ -191,10 +192,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             }
         }
         notices.take(4).forEach { n ->
-            // Out of the compact bubble they are the usual ones: balls, the name on the first touch.
             val b = bubble(n)
+            // Out of the compact bubble: with their names, to choose one.
+            if (spread) shape(b as ViewGroup, folded = false, animated = false)
             rowOf[n.key] = b
-            if (n.key == arrived?.key) foldLater(n.key, b)
+            if (n.key == arrived?.key && !spread) foldLater(n.key, b)
             root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (!first) topMargin = look.px(22) })
             first = false
             if (n.key == arrived?.key) enter(b)
@@ -293,7 +295,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (spread) gather() else openPanel(n.key)
         } else drag(row, onHold = { openMute(n) }) {
             // Folded: the first touch shows the name again; the next one opens the message.
-            if (unfolded[n.key] != null) openPanel(n.key) else { unfold(n.key, row); foldLater(n.key, row) }
+            // Out of the compact bubble: the touch opens that conversation right away.
+            if (spread || unfolded[n.key] != null) openPanel(n.key) else { unfold(n.key, row); foldLater(n.key, row) }
         }
         return row
     }
