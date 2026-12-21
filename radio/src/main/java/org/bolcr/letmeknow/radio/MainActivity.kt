@@ -346,7 +346,8 @@ class MainActivity : Activity() {
         box.addView(text("Pruebas: pausar el radio", 22f, look.ink, true))
         box.addView(text("Ponga el FM, toque un botón y luego «Hablar» para ver si se oye.", 18f, look.soft, false),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(6) })
-        val result = text("", 20f, look.ink, false)
+        // The screen is built again when the pastor comes back: what a test wrote stays.
+        val result = text(testLog, 20f, look.ink, false)
         val playing = text(lab.sessions(), 18f, look.soft, false)
         fun line(vararg buttons: Pair<String, () -> String>) {
             val r = row()
@@ -390,7 +391,7 @@ class MainActivity : Activity() {
             // Opens the Bluetooth app from here (no home screen in between), then reads the widget, asks it to
             // refresh and reads it again; the lines stay written here for when the pastor comes back.
             val log = StringBuilder()
-            fun note(s: String) { log.append(s).append('\n'); result.text = log }
+            fun note(s: String) { log.append(s).append('\n'); testLog = log.toString(); result.text = testLog }
             fun read() = when (FmWidget.playing()) { true -> "⏸"; false -> "▶"; null -> "?" }
             note("Antes: el widget dice " + read())
             lab.openBluetooth()
@@ -478,5 +479,10 @@ class MainActivity : Activity() {
         r.addView(track, LinearLayout.LayoutParams(look.px(76), look.px(44)))
         r.setOnClickListener { state = !state; change(state); paint(true) }
         return r
+    }
+
+    companion object {
+        /** What the last automatic test wrote, kept while the radio is on. */
+        private var testLog = ""
     }
 }
