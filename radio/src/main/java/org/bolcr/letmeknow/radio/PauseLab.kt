@@ -142,22 +142,23 @@ class PauseLab(private val c: Context) {
     )
 
     /** Says «Prueba [n]» as the kind of sound [way], without pausing anything; tells its volume. */
-    fun over(n: Int, way: Way, done: (String) -> Unit) {
+    fun over(n: Int, way: Way, ended: () -> Unit = {}, done: (String) -> Unit) {
         val vol = runCatching { "volumen ${am.getStreamVolume(way.stream)} de ${am.getStreamMaxVolume(way.stream)}" }.getOrDefault("volumen ?")
         Thread {
             val file = CloudVoice(c).say("Prueba $n. ${way.name}.", CloudVoice.MALE)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (file == null) { done("✗ La voz de Google no respondió."); return@post }
+                if (file == null) { done("✗ La voz de Google no respondió."); ended(); return@post }
                 voice?.release()
                 voice = runCatching {
                     MediaPlayer().apply {
                         setAudioAttributes(way.attributes)
                         setDataSource(file.path)
-                        setOnCompletionListener { it.release(); if (voice === it) voice = null }
+                        setOnCompletionListener { it.release(); if (voice === it) voice = null; ended() }
                         prepare()
                         start()
                     }
                 }.getOrNull()
+                if (voice == null) ended()
                 done(if (voice != null) "Prueba $n (${way.name}) sonando, $vol." else "✗ Prueba $n (${way.name}): no se pudo reproducir.")
             }
         }.apply { isDaemon = true }.start()

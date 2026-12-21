@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.63
+
+- Pruebas, «Servicio del radio»: «Probar bajar el FM» (manda la señal que usa el mapa, 111 = 1, dice una frase y la apaga), y campos «Orden» y «Valor» para mandar otra orden.
+
 ## 1.0.62
 
 - Pruebas, «Servicio del radio»: ya no se anotan los toques en pantalla, la app al frente ni el dato [146], que cambiaban solos.

@@ -428,6 +428,36 @@ class MainActivity : Activity() {
             heard.text = if (b == null) "No hay fuente anotada." else Syu.cmd(Syu.MAIN, 0, b).also { before = null }
             result.text.toString()
         })
+        // Google Maps gets the FM lowered (not paused) with main [111] = 1 while it speaks: the same order from us?
+        line("Probar bajar el FM" to {
+            val sent = Syu.send(Syu.MAIN, 111, 1)
+            heard.text = if (sent) "Mandé 111 = 1. Hablando…" else "Primero toque «Conectar»."
+            if (sent) lab.over(1, lab.ways[0], ended = {
+                Syu.send(Syu.MAIN, 111, 0)
+                heard.text = heard.text.toString() + "\nTerminó: mandé 111 = 0."
+            }) { heard.text = "Mandé 111 = 1. " + it }
+            result.text.toString()
+        })
+        fun field(h: String) = EditText(this).apply {
+            hint = h
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))
+            setTextColor(look.ink)
+            setHintTextColor(look.soft)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isSingleLine = true
+        }
+        val order = field("Orden")
+        val value = field("Valor")
+        box.addView(row().apply {
+            addView(order, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(value, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.px(12) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+        line("Mandar orden" to {
+            val o = order.text.toString().toIntOrNull()
+            val v = value.text.toString().toIntOrNull()
+            heard.text = if (o == null || v == null) "Escriba la orden y el valor." else Syu.cmd(Syu.MAIN, o, v)
+            result.text.toString()
+        })
         box.addView(syuLog, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         box.addView(row().apply {
             addView(text("Qué suena ahora", 20f, look.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
