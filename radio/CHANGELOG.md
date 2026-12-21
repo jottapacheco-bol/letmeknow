@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.65
+
+- Pruebas, «Servicio del radio»: «Buscar la lista de Maps y Waze» lee (sin cambiar nada) los programas propios del radio y muestra dónde nombran a las apps de navegación.
+
 ## 1.0.64
 
 - Pruebas, «Servicio del radio»: «Buscar ajustes de navegación» muestra los ajustes internos de Android que hablan de navegación, GPS o mapas (solo lectura).

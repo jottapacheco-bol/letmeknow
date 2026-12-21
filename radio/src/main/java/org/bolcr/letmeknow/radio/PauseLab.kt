@@ -189,6 +189,57 @@ class PauseLab(private val c: Context) {
         return out.toString().ifBlank { "No encontré nada." }
     }
 
+    /**
+     * Reads (only reads) the radio's own programs looking for where Google Maps and Waze are named: the list of apps
+     * whose sound lowers the FM is likely written there. Shows each program, file and the words found around them.
+     */
+    fun findNaviList(): String {
+        val pm = c.packageManager
+        val hit = Regex("(?i)waze|apps\\.maps|autonavi|navitel|sygic|navi_?pkg|navipkg|gps_?app|navi_?app|mapapp")
+        val out = StringBuilder()
+        val apps = pm.getInstalledApplications(0).filter {
+            it.packageName.startsWith("com.syu") || it.packageName.contains("launcher") || it.packageName.startsWith("com.fyt")
+        }
+        for (a in apps) runCatching {
+            java.util.zip.ZipFile(a.sourceDir).use { zip ->
+                for (e in zip.entries()) {
+                    val name = e.name
+                    val found = when {
+                        name.endsWith(".dex") -> dexStrings(zip.getInputStream(e).readBytes()).filter { hit.containsMatchIn(it) }
+                        name.startsWith("assets/") && e.size in 1..200_000 ->
+                            String(zip.getInputStream(e).readBytes(), Charsets.ISO_8859_1).lines().filter { hit.containsMatchIn(it) }
+                        else -> emptyList()
+                    }
+                    if (found.isNotEmpty()) {
+                        out.append("• ${a.packageName} / $name:\n")
+                        found.distinct().take(25).forEach { out.append("   ").append(it.take(160)).append('\n') }
+                    }
+                }
+            }
+        }.onFailure { out.append("• ${a.packageName}: no se deja leer\n") }
+        return out.toString().ifBlank { "No encontré la lista (revisé ${apps.size} programas del radio)." }
+    }
+
+    /** Every string in a dex file (its string table). */
+    private fun dexStrings(b: ByteArray): List<String> {
+        fun u32(o: Int) = (b[o].toInt() and 255) or ((b[o + 1].toInt() and 255) shl 8) or
+            ((b[o + 2].toInt() and 255) shl 16) or ((b[o + 3].toInt() and 255) shl 24)
+        if (b.size < 0x70) return emptyList()
+        val count = u32(0x38)
+        val ids = u32(0x3C)
+        val out = ArrayList<String>(count)
+        for (i in 0 until count) {
+            var o = u32(ids + i * 4)
+            // Skip the length (uleb128), then read up to the 0 that ends it.
+            while (b[o].toInt() and 0x80 != 0) o++
+            o++
+            var end = o
+            while (end < b.size && b[end].toInt() != 0) end++
+            out += String(b, o, end - o, Charsets.UTF_8)
+        }
+        return out
+    }
+
     fun close() {
         release()
         voice?.release()

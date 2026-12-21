@@ -454,6 +454,11 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         val found = text("", 18f, look.ink, false)
         line("Buscar ajustes de navegación" to { found.text = lab.navSettings(); result.text.toString() })
+        line("Buscar la lista de Maps y Waze" to {
+            found.text = "Buscando… (puede tardar unos segundos)"
+            Thread { val r = lab.findNaviList(); found.post { found.text = r } }.start()
+            result.text.toString()
+        })
         box.addView(found)
         line("Mandar orden" to {
             val o = order.text.toString().toIntOrNull()
