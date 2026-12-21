@@ -1,5 +1,9 @@
 # LetMeKnow del teléfono
 
+## 1.0.18
+
+- Al leer varios mensajes seguidos en voz alta por el Bluetooth, cada uno espera a que termine el anterior en vez de cortarlo.
+
 ## 1.0.17
 
 - Lo que suena por el Bluetooth ya no se corta: primero va un momento de silencio, para que el Bluetooth del carro despierte, y el sonido se suelta un poco después de terminar.

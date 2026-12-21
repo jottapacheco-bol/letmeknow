@@ -32,8 +32,13 @@ object Echo {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
+    /** What the radio sent while something was still playing here: it plays after, in order, never over it. */
+    private val waiting = ArrayDeque<Pair<ByteArray, String>>()
+    private var app: Context? = null
+    /** Two files in turn, so the next one is written while the last one may still be read. */
+    private var files = 0
+
     fun play(c: Context, bytes: ByteArray, type: String) {
-        hush()
         if (!Choices.echo(c)) return
         val am = c.getSystemService(AudioManager::class.java) ?: return
         // Not in the car: the phone's own speaker must not start talking.
@@ -41,17 +46,16 @@ object Echo {
             am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
         }.getOrDefault(false)
         if (!bluetooth || bytes.isEmpty()) return
-        val ext = type.substringAfter('/').substringBefore(';').ifBlank { "audio" }
-        val file = File(c.cacheDir, "del-radio.$ext")
-        val p = MediaPlayer()
-        try {
-            file.writeBytes(bytes)
-            p.setAudioAttributes(attributes)
-            p.setDataSource(file.path)
-            // The car's Bluetooth cuts the last moment: the sound is let go only a little after the end.
-            p.setOnCompletionListener { done -> val mine = turn; main.postDelayed({ if (mine == turn && player === done) hush() }, TAIL_MS) }
-            p.setOnErrorListener { mp, _, _ -> if (player === mp) hush(); true }
-            p.prepare()
+        app = c.applicationContext
+        // The radio ends its own copy earlier (ours starts later, after the silence): the next one waits its turn.
+        if (player != null) { waiting.addLast(bytes to type); return }
+        start(c.applicationContext, am, bytes, type)
+    }
+
+    private fun start(c: Context, am: AudioManager, bytes: ByteArray, type: String) {
+        // The Bluetooth to the car wakes up with the first sound and loses it: silence first, unless it is awake.
+        val fresh = focus == null
+        if (fresh) {
             val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(attributes)
                 .setOnAudioFocusChangeListener { }
@@ -59,19 +63,51 @@ object Echo {
             runCatching { am.requestAudioFocus(r) }
             focus = r
             manager = am
-            player = p
-            // The Bluetooth to the car wakes up with the first sound and loses it: silence goes first, then the words.
             silence = quiet(LEAD_MS + TAIL_MS)?.also { runCatching { it.play() } }
-            val mine = turn
-            main.postDelayed({ if (mine == turn && player === p) runCatching { p.start() } }, LEAD_MS)
-        } catch (e: Exception) {
-            if (player === p) hush() else runCatching { p.release() }
         }
+        val ext = type.substringAfter('/').substringBefore(';').ifBlank { "audio" }
+        val file = File(c.cacheDir, "del-radio-${files++ % 2}.$ext")
+        val p = MediaPlayer()
+        try {
+            file.writeBytes(bytes)
+            p.setAudioAttributes(attributes)
+            p.setDataSource(file.path)
+            p.setOnCompletionListener { done -> if (player === done) finished(done) }
+            p.setOnErrorListener { mp, _, _ -> if (player === mp) finished(mp); true }
+            p.prepare()
+            player = p
+            val mine = turn
+            if (fresh) main.postDelayed({ if (mine == turn && player === p) runCatching { p.start() } }, LEAD_MS)
+            else p.start()
+        } catch (e: Exception) {
+            runCatching { p.release() }
+            if (player === p) player = null
+            next()
+        }
+    }
+
+    private fun finished(p: MediaPlayer) {
+        runCatching { p.release() }
+        player = null
+        next()
+    }
+
+    /** The next one waiting, or, when none is left, the sound is let go a little after the end (the car's Bluetooth cuts the last moment). */
+    private fun next() {
+        val (bytes, type) = waiting.removeFirstOrNull() ?: run {
+            val mine = turn
+            main.postDelayed({ if (mine == turn && player == null && waiting.isEmpty()) hush() }, TAIL_MS)
+            return
+        }
+        val c = app ?: return
+        val am = manager ?: c.getSystemService(AudioManager::class.java) ?: return
+        start(c, am, bytes, type)
     }
 
     /** Stops it (the radio stopped reading) and gives the sound back, so the music goes up again. */
     fun hush() {
         turn++
+        waiting.clear()
         silence?.let { runCatching { it.stop() }; runCatching { it.release() } }
         silence = null
         player?.let { runCatching { it.stop() }; runCatching { it.release() } }
