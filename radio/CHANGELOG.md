@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.62
+
+- Pruebas, «Servicio del radio»: ya no se anotan los toques en pantalla, la app al frente ni el dato [146], que cambiaban solos.
+
 ## 1.0.61
 
 - Para que se oiga LetMeKnow, el radio calla lo que suena (FM o Bluetooth del carro) cambiando su fuente por medio del servicio propio del radio, y al terminar la devuelve. Ya no se toca el widget del FM, así que no se abre la bandeja ni se cierra la app que esté abierta. El widget queda solo de respaldo si el servicio no responde.

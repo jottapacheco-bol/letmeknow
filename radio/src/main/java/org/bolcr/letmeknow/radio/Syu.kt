@@ -24,6 +24,7 @@ object Syu {
     private const val CALLBACK = "com.syu.ipc.IModuleCallback"
     /** The main module: its update 0 is the sound source in use, its cmd 0 switches it (0 = none). */
     const val MAIN = 0
+    private val NOISE = setOf(77, 138, 146)
 
     private val main = Handler(Looper.getMainLooper())
     private var toolkit: IBinder? = null
@@ -115,8 +116,8 @@ object Syu {
                     val s = ints[0]
                     if (s != source) { source = s; main.post { onSource(s) } }
                 }
-                // Touches on the screen (main 77) say nothing about sound.
-                if (module == MAIN && what == 77) return true
+                // Noise that says nothing about sound: touches (77), the app in front (138), a sensor-like counter (146).
+                if (module == MAIN && what in NOISE) return true
                 val value = listOfNotNull(ints?.joinToString(), flts?.joinToString(), strs?.joinToString()).joinToString(" | ")
                 // The app list (main 39) comes one by one: keyed by name, each shows once.
                 val listed = module == MAIN && what == 39
