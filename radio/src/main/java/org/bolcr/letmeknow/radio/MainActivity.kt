@@ -37,17 +37,17 @@ class MainActivity : Activity() {
     }
 
     private val lab by lazy { PauseLab(this) }
-    private val widgets by lazy { WidgetLab(this) }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == WidgetLab.ASK) build()
+        if (requestCode == FmWidget.ASK) { FmWidget.start(this); build() }
     }
 
     override fun onDestroy() {
         lab.close()
-        widgets.stop()
+        // The widget lives on in the background, without a place on this screen.
+        FmWidget.view?.let { (it.parent as? ViewGroup)?.removeView(it) }
         RadioService.watchers.remove(refresh)
         super.onDestroy()
     }
@@ -372,21 +372,21 @@ class MainActivity : Activity() {
         // The FM's own widget, kept here: read its buttons and press them.
         box.addView(text("Widget del radio", 20f, look.ink, true),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
-        widgets.show(this)?.let { w ->
+        FmWidget.start(this)?.let { w ->
             (w.parent as? ViewGroup)?.removeView(w)
             box.addView(w, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.px(300)).apply { topMargin = look.px(10) })
         } ?: box.addView(text("Escoja el widget del radio:", 18f, look.soft, false))
-        widgets.providers().take(4).forEach { p ->
-            box.addView(pill("Usar: " + widgets.name(p), if (widgets.looksLikeRadio(p)) look.chip else look.chip, look.ink) {
-                val (id, ok) = widgets.bind(p)
-                if (ok) build() else runCatching { startActivityForResult(widgets.askIntent(id, p), WidgetLab.ASK) }
+        FmWidget.providers(this).take(4).forEach { p ->
+            box.addView(pill("Usar: " + FmWidget.name(this, p), look.chip, look.ink) {
+                val (id, ok) = FmWidget.bind(this, p)
+                if (ok) { FmWidget.start(this); build() }
+                else runCatching { startActivityForResult(FmWidget.askIntent(id, p), FmWidget.ASK) }
                     .onFailure { result.text = "El radio no deja usar widgets: ${it.message}" }
             }.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(16f)) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         }
-        line("Leer botones" to { widgets.buttons() }, "¿Suena el FM?" to { widgets.state() })
-        line("Botón 1" to { widgets.press(null, 0) }, "Botón 2" to { widgets.press(null, 1) },
-            "Botón 3" to { widgets.press(null, 2) }, "Botón 4" to { widgets.press(null, 3) })
+        line("Leer botones" to { FmWidget.buttons() }, "¿Suena el FM?" to { FmWidget.state() })
+        line("Tocar ▶/⏸" to { if (FmWidget.press()) "Toqué el botón del centro." else "No encontré el botón del centro." })
         box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(16) })
         box.addView(result, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })

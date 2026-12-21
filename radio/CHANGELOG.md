@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.46
+
+- Con el FM sonando, LetMeKnow ahora se oye: antes de sonar, toca el botón ⏸ del widget del radio (escogido una vez en el panel), habla, y cuando todo queda en silencio lo toca otra vez para que el FM siga. Si el widget muestra ▶ (FM en pausa o Bluetooth sonando), no toca nada.
+
 ## 1.0.45
 
 - Panel de pruebas: «¿Suena el FM?» lee si el botón del centro del widget muestra ▶ o ⏸.

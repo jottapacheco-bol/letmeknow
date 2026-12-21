@@ -33,6 +33,8 @@ class RadioService : Service() {
         }
         overlay.start()
         link.start()
+        // The FM's widget, to pause the FM while something of ours sounds.
+        runCatching { FmWidget.start(this) }
         running = this
     }
 
