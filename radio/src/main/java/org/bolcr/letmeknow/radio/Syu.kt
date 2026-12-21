@@ -11,31 +11,38 @@ import android.os.Looper
 import android.os.Parcel
 
 /**
- * Test bench for the radio's own system service (`com.syu.ms` on FYT units such as this Atoto): the FM is run by
- * the radio's chip through it, not by Android. Other apps bind it to switch the sound source without opening any
- * screen; this finds out whether we can too, and which numbers mean what on this radio.
+ * The radio's own system service (`com.syu.ms` on FYT units such as this Atoto): the FM and the car's Bluetooth are
+ * run by the radio's chip through it, not by Android. Switching its sound source to 0 silences whichever was playing,
+ * with no screen opened, and switching back brings it back (confirmed by the pastor, radio 1.0.60).
  *
  * The service speaks AIDL (`com.syu.ipc.*`); the calls are written by hand here, so no copy of those files is needed.
+ * The test panel also uses it to watch every part of the service (to find how Google Maps gets the FM lowered).
  */
-object SyuLab {
+object Syu {
     private const val TOOLKIT = "com.syu.ipc.IRemoteToolkit"
     private const val MODULE = "com.syu.ipc.IRemoteModule"
     private const val CALLBACK = "com.syu.ipc.IModuleCallback"
-    /** The main module: its update 0 is the sound source in use, its cmd 0 switches it. */
+    /** The main module: its update 0 is the sound source in use, its cmd 0 switches it (0 = none). */
     const val MAIN = 0
 
     private val main = Handler(Looper.getMainLooper())
     private var toolkit: IBinder? = null
     private val modules = HashMap<Int, IBinder>()
+    private val listening = HashSet<Int>()
     private var connection: ServiceConnection? = null
 
-    /** What the service has told us, newest last (a few lines). */
+    /** The sound source the radio last reported (null until it has). */
+    @Volatile var source: Int? = null
+        private set
+    /** Told (on the main thread) each time the source changes. */
+    var onSource: (Int) -> Unit = {}
+
+    val ready: Boolean get() = toolkit != null && source != null
+
+    // ---------------------------------------------------------------- log, for the test panel
+
     private val log = ArrayDeque<String>()
     var onLog: (String) -> Unit = {}
-    /** The last source number the main module reported. */
-    var source: Int? = null
-        private set
-
     /** The last value seen of each update, so only changes are written down. */
     private val seen = HashMap<String, String>()
 
@@ -52,14 +59,20 @@ object SyuLab {
     /** Empties the list (what was already seen stays known, so only new changes show up). */
     fun clear() { log.clear(); show() }
 
-    /** Binds the service and starts listening to the main module. */
+    // ---------------------------------------------------------------- connection
+
+    /** Binds the service (once; Android binds it again by itself if the service restarts) and listens to the source. */
     fun connect(c: Context): String {
         if (toolkit != null) return "Ya conectado."
+        if (connection != null) return "Conectando…"
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 toolkit = service
-                note("Conectado: ${runCatching { service?.interfaceDescriptor }.getOrNull()}")
-                listen(MAIN, 0 until 200)
+                modules.clear()
+                val again = listening.toList().ifEmpty { listOf(MAIN) }
+                listening.clear()
+                note("Conectado.")
+                again.forEach { listen(it) }
             }
             override fun onServiceDisconnected(name: ComponentName?) {
                 toolkit = null
@@ -87,7 +100,8 @@ object SyuLab {
         } finally { data.recycle(); reply.recycle() }
     }.onFailure { note("Módulo $code: ${it.message}") }.getOrNull()?.also { modules[code] = it }
 
-    private val callback = object : Binder() {
+    /** A listener for module [module]: its updates come here, on one of the service's threads. */
+    private fun callback(module: Int) = object : Binder() {
         init { attachInterface(null, CALLBACK) }
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code != FIRST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags)
@@ -97,43 +111,54 @@ object SyuLab {
                 val ints = data.createIntArray()
                 val flts = data.createFloatArray()
                 val strs = data.createStringArray()
-                if (what == 0 && ints != null && ints.isNotEmpty()) source = ints[0]
+                if (module == MAIN && what == 0 && ints != null && ints.isNotEmpty()) {
+                    val s = ints[0]
+                    if (s != source) { source = s; main.post { onSource(s) } }
+                }
+                // Touches on the screen (main 77) say nothing about sound.
+                if (module == MAIN && what == 77) return true
                 val value = listOfNotNull(ints?.joinToString(), flts?.joinToString(), strs?.joinToString()).joinToString(" | ")
-                // The app list ([39]) and the like come one by one: keyed by their name, so each shows once.
-                val key = if (strs?.isNotEmpty() == true && what == 39) "$what/${strs[0]}" else "$what"
-                if (seen[key] != value) {
+                // The app list (main 39) comes one by one: keyed by name, each shows once.
+                val listed = module == MAIN && what == 39
+                val key = if (listed && strs?.isNotEmpty() == true) "$module:$what/${strs[0]}" else "$module:$what"
+                synchronized(seen) {
+                    if (seen[key] == value) return true
                     val first = seen[key] == null
                     seen[key] = value
-                    if (!(what == 39 && first)) note("[$what] $value")
+                    if (listed && first) return true
                 }
+                note((if (module == MAIN) "" else "m$module ") + "[$what] $value")
             }
             return true
         }
     }
 
-    /** Asks the module [code] to tell us each of [updates] (now and when they change). */
-    private fun listen(code: Int, updates: IntRange) {
-        val m = module(code) ?: return
+    /** Asks module [code] to tell us every update it has (now and when it changes). */
+    fun listen(code: Int): String {
+        if (code in listening) return "Ya escuchando el módulo $code."
+        val m = module(code) ?: return "No hay módulo $code."
+        val cb = callback(code)
         var n = 0
-        for (u in updates) runCatching {
+        for (u in 0 until 200) runCatching {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
             try {
                 data.writeInterfaceToken(MODULE)
-                data.writeStrongBinder(callback)
+                data.writeStrongBinder(cb)
                 data.writeInt(u)
                 data.writeInt(1)
                 m.transact(IBinder.FIRST_CALL_TRANSACTION + 2, data, reply, 0)
                 reply.readException()
                 n++
             } finally { data.recycle(); reply.recycle() }
-        }.onFailure { note("Escuchar $u: ${it.message}") }
-        note("Escuchando $n datos del módulo $code.")
+        }
+        listening += code
+        return "Escuchando $n datos del módulo $code."
     }
 
-    /** Sends cmd [cmd] with [values] to module [code]. */
-    fun cmd(code: Int, cmd: Int, vararg values: Int): String {
-        val m = module(code) ?: return "Primero toque «Conectar»."
+    /** Sends cmd [cmd] with [values] to module [code]; true if the service took it. */
+    fun send(code: Int, cmd: Int, vararg values: Int): Boolean {
+        val m = module(code) ?: return false
         return runCatching {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
@@ -146,7 +171,16 @@ object SyuLab {
                 m.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)
                 reply.readException()
             } finally { data.recycle(); reply.recycle() }
-            "Mandé al módulo $code la orden $cmd con ${values.joinToString()}."
-        }.getOrElse { "La orden falló: ${it.message}" }
+            true
+        }.getOrDefault(false)
     }
+
+    /** For the test panel: [send], said in words. */
+    fun cmd(code: Int, cmd: Int, vararg values: Int): String =
+        if (toolkit == null) "Primero toque «Conectar»."
+        else if (send(code, cmd, *values)) "Mandé al módulo $code la orden $cmd con ${values.joinToString()}."
+        else "La orden falló."
+
+    /** Switches the sound source ([MAIN] cmd 0). */
+    fun setSource(s: Int): Boolean = send(MAIN, 0, s)
 }

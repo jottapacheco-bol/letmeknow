@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.0.61
+
+- Para que se oiga LetMeKnow, el radio calla lo que suena (FM o Bluetooth del carro) cambiando su fuente por medio del servicio propio del radio, y al terminar la devuelve. Ya no se toca el widget del FM, así que no se abre la bandeja ni se cierra la app que esté abierta. El widget queda solo de respaldo si el servicio no responde.
+- Pruebas, «Servicio del radio»: botón «Escuchar todo el servicio» para buscar cómo baja el FM cuando habla Google Maps.
+
 ## 1.0.60
 
 - Pruebas, «Servicio del radio»: al volver de otra app, el registro sigue a la vista con lo que pasó mientras tanto.

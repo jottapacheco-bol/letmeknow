@@ -244,10 +244,23 @@ object FmWidget {
 
     // ---------------------------------------------------------------- around our sounds
 
-    /** Something of ours is about to sound: the FM pauses if it plays. */
+    /**
+     * Something of ours is about to sound: what plays is quieted. First through the radio's service (its source goes
+     * to none and comes back after; nothing opens on the screen); if the service doesn't answer, by the FM's widget.
+     */
     fun hold(c: Context) {
         quietChecks = 0
         if (holding) return
+        val s = Syu.source
+        if (Syu.ready && s != null && s != 0 && Syu.setSource(0)) {
+            mutedFrom = s
+            holding = true
+            readyAt = SystemClock.uptimeMillis() + MAX_WAIT_MS
+            main.postDelayed(::check, MAX_WAIT_MS + CHECK_MS)
+            return
+        }
+        // The service says nothing plays: nothing to quiet.
+        if (Syu.ready && s == 0) return
         if (view == null) start(c)
         if (playing() != true || !press()) return
         holding = true
@@ -267,6 +280,19 @@ object FmWidget {
         main.postDelayed(::flush, wait)
     }
 
+    /** The source that played before we switched it to none (null when the widget was used instead). */
+    private var mutedFrom: Int? = null
+
+    init {
+        // The radio says the source is now none: the speakers are ours after a short margin.
+        Syu.onSource = { s ->
+            if (holding && mutedFrom != null && s == 0) {
+                readyAt = minOf(readyAt, SystemClock.uptimeMillis() + MARGIN_MS)
+                main.postDelayed(::flush, MARGIN_MS)
+            }
+        }
+    }
+
     /** Sounds waiting for the FM to stop. */
     private val ready = mutableListOf<() -> Unit>()
 
@@ -283,6 +309,9 @@ object FmWidget {
         quietChecks = if (runCatching { sounding() }.getOrDefault(false)) 0 else quietChecks + 1
         if (quietChecks < QUIET_CHECKS) { main.postDelayed(::check, CHECK_MS); return }
         holding = false
+        // The source back, only if it is still none (the pastor may have chosen another one meanwhile).
+        mutedFrom?.let { from -> if (Syu.source == 0) Syu.setSource(from) }
+        mutedFrom = null
         // Only if it is still paused: the pastor may have played it, or changed to the Bluetooth, meanwhile.
         if (pausedByUs && playing() == false) press()
         pausedByUs = false

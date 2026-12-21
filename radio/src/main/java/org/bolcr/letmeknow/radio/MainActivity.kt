@@ -397,11 +397,11 @@ class MainActivity : Activity() {
         // The radio's own service (com.syu.ms): switching the sound source there, with no screen opened.
         box.addView(text("Servicio del radio", 20f, look.ink, true),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(20) })
-        box.addView(text("Conecte con el FM sonando. Borre el registro, haga hablar a Google Maps y vea qué cambia.", 18f, look.soft, false))
+        box.addView(text("Con el FM sonando: «Escuchar todo el servicio», «Borrar registro», haga hablar a Google Maps y vea qué cambia.", 18f, look.soft, false))
         val syuLog = text("", 18f, look.ink, false)
-        SyuLab.onLog = { syuLog.text = it }
+        Syu.onLog = { syuLog.text = it }
         // Coming back from another app (Google Maps), what was noted meanwhile shows again.
-        if (SyuLab.source != null) SyuLab.show()
+        if (Syu.source != null) Syu.show()
         val number = EditText(this).apply {
             hint = "Número"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))
@@ -411,17 +411,21 @@ class MainActivity : Activity() {
             isSingleLine = true
         }
         var before: Int? = null
-        line("Conectar" to { syuLog.text = SyuLab.connect(this); result.text.toString() },
-            "Borrar registro" to { SyuLab.clear(); result.text.toString() })
+        line("Conectar" to { syuLog.text = Syu.connect(this); result.text.toString() },
+            "Borrar registro" to { Syu.clear(); result.text.toString() })
+        line("Escuchar todo el servicio" to {
+            syuLog.text = (1..12).joinToString("\n") { Syu.listen(it) }
+            result.text.toString()
+        })
         box.addView(number, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         line("Fuente = número" to {
             val n = number.text.toString().toIntOrNull()
             if (n == null) syuLog.text = "Escriba un número."
-            else { if (before == null) before = SyuLab.source; heard.text = SyuLab.cmd(SyuLab.MAIN, 0, n) }
+            else { if (before == null) before = Syu.source; heard.text = Syu.cmd(Syu.MAIN, 0, n) }
             result.text.toString()
         }, "Volver a la de antes" to {
             val b = before
-            heard.text = if (b == null) "No hay fuente anotada." else SyuLab.cmd(SyuLab.MAIN, 0, b).also { before = null }
+            heard.text = if (b == null) "No hay fuente anotada." else Syu.cmd(Syu.MAIN, 0, b).also { before = null }
             result.text.toString()
         })
         box.addView(syuLog, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
