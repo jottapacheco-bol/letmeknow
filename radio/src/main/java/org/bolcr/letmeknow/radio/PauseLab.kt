@@ -224,6 +224,30 @@ class PauseLab(private val c: Context) {
         return out.toString().ifBlank { "No encontré la lista (revisé ${apps.size} programas del radio)." }
     }
 
+    /**
+     * How the radio's service loads its navigation list: the words in its code about that file, any outside path or
+     * system property it names (a place for a replacement list), and the names of its list files.
+     */
+    fun howNaviListLoads(): String {
+        val a = runCatching { c.packageManager.getApplicationInfo("com.syu.ms", 0) }.getOrNull() ?: return "No encontré com.syu.ms."
+        val about = Regex("(?i)navi_app|property/|app_category")
+        val path = Regex("^/(sdcard|data|oem|system|mnt|storage|vendor|product|cache)/\\S*")
+        val prop = Regex("^(persist|sys|ro|fyt|syu)\\.[\\w.]*(navi|gps|map|app)[\\w.]*$", RegexOption.IGNORE_CASE)
+        val out = StringBuilder()
+        return runCatching {
+            java.util.zip.ZipFile(a.sourceDir).use { zip ->
+                val names = zip.entries().toList().map { it.name }
+                out.append("Archivos: ").append(names.filter { it.startsWith("assets/property/") || it.startsWith("assets/app_category/") }
+                    .joinToString { it.substringAfterLast('/') }).append("\n")
+                val strings = names.filter { it.endsWith(".dex") }.flatMap { dexStrings(zip.getInputStream(zip.getEntry(it)).readBytes()) }.distinct()
+                strings.filter { about.containsMatchIn(it) }.take(12).forEach { out.append("código: ").append(it.take(120)).append("\n") }
+                strings.filter { path.containsMatchIn(it) }.take(20).forEach { out.append("ruta: ").append(it.take(120)).append("\n") }
+                strings.filter { prop.containsMatchIn(it) }.take(12).forEach { out.append("ajuste: ").append(it.take(120)).append("\n") }
+            }
+            out.toString()
+        }.getOrElse { "No se deja leer: ${it.message}" }
+    }
+
     /** Every string in a dex file (its string table). */
     private fun dexStrings(b: ByteArray): List<String> {
         fun u32(o: Int) = (b[o].toInt() and 255) or ((b[o + 1].toInt() and 255) shl 8) or

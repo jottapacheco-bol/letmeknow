@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.69
+
+- Pruebas: «¿Cómo carga la lista?» lee (sin cambiar nada) cómo el servicio del radio carga su lista de apps de navegación, y si nombra otra ruta o ajuste donde podría haber una lista de reemplazo.
+
 ## 1.0.68
 
 - La pausa limpia solo calla el FM. Con el Bluetooth del carro no se calla nada: el teléfono repite lo que dice LetMeKnow y baja su propia música.
