@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.67
+
+- Pruebas: «Buscar la lista de Maps y Waze» muestra un resumen corto (cuántas veces por programa) y el detalle solo del servicio del radio.
+
 ## 1.0.66
 
 - El FM vuelve después de que LetMeKnow habla: al sonar, el radio cambiaba solo a la fuente de Android (10) y por eso no se devolvía el FM.

@@ -211,8 +211,12 @@ class PauseLab(private val c: Context) {
                         else -> emptyList()
                     }
                     if (found.isNotEmpty()) {
-                        out.append("• ${a.packageName} / $name:\n")
-                        found.distinct().take(25).forEach { out.append("   ").append(it.take(160)).append('\n') }
+                        val list = found.distinct()
+                        out.append("• ${a.packageName} / $name: ${list.size}\n")
+                        // Only the radio's service in detail, and only the words that name Waze or Maps.
+                        if (a.packageName == "com.syu.ms")
+                            list.filter { it.contains("waze", true) || it.contains("apps.maps", true) }.take(12)
+                                .forEach { out.append("   ").append(it.take(120)).append('\n') }
                     }
                 }
             }
