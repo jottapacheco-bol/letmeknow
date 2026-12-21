@@ -248,6 +248,36 @@ class PauseLab(private val c: Context) {
         }.getOrElse { "No se deja leer: ${it.message}" }
     }
 
+    /**
+     * The radio's navigation settings: the values of its system properties, the lines of its customer config that
+     * speak of navigation, and which of the radio's programs name the chosen navigation app (one of them sets it).
+     */
+    fun naviProps(): String {
+        val out = StringBuilder()
+        val get = runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java) }.getOrNull()
+        listOf("persist.sys.navi.packagename", "sys.navi.packagename", "ro.fyt.navi_package", "ro.fyt.navi_mix",
+            "ro.fyt.navimix_enable", "ro.fyt.nonavi_mix", "ro.syu.naviMix", "ro.fyt.navi_onboot", "sys.app_id").forEach { k ->
+            val v = runCatching { get?.invoke(null, k) as? String }.getOrNull()
+            out.append("$k = ${if (v.isNullOrEmpty()) "(vacío)" else v}\n")
+        }
+        runCatching {
+            java.io.File("/oem/app/customer_config.properties").readLines()
+                .filter { it.contains("navi", true) || it.contains("gps", true) || it.contains("mix", true) }
+                .take(10).forEach { out.append("config: ").append(it.take(120)).append('\n') }
+        }.onFailure { out.append("config: no se deja leer\n") }
+        val who = c.packageManager.getInstalledApplications(0).filter { it.packageName.startsWith("com.syu") || it.packageName.contains("launcher") }
+            .filter { a ->
+                runCatching {
+                    java.util.zip.ZipFile(a.sourceDir).use { zip ->
+                        zip.entries().toList().filter { it.name.endsWith(".dex") }
+                            .any { e -> dexStrings(zip.getInputStream(e).readBytes()).any { it.contains("navi.packagename") } }
+                    }
+                }.getOrDefault(false)
+            }.map { it.packageName }
+        out.append("Lo nombran: ${who.joinToString().ifEmpty { "ninguno" }}\n")
+        return out.toString()
+    }
+
     /** Every string in a dex file (its string table). */
     private fun dexStrings(b: ByteArray): List<String> {
         fun u32(o: Int) = (b[o].toInt() and 255) or ((b[o + 1].toInt() and 255) shl 8) or

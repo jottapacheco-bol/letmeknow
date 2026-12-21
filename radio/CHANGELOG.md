@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.70
+
+- Pruebas: «Leer ajustes de navegación del radio» muestra (sin cambiar nada) qué app de navegación tiene escogida el radio y qué programas del radio la nombran.
+
 ## 1.0.69
 
 - Pruebas: «¿Cómo carga la lista?» lee (sin cambiar nada) cómo el servicio del radio carga su lista de apps de navegación, y si nombra otra ruta o ajuste donde podría haber una lista de reemplazo.

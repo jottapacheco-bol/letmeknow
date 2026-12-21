@@ -464,6 +464,11 @@ class MainActivity : Activity() {
             Thread { val r = lab.howNaviListLoads(); found.post { found.text = r } }.start()
             result.text.toString()
         })
+        line("Leer ajustes de navegación del radio" to {
+            found.text = "Leyendo…"
+            Thread { val r = lab.naviProps(); found.post { found.text = r } }.start()
+            result.text.toString()
+        })
         box.addView(found)
         line("Mandar orden" to {
             val o = order.text.toString().toIntOrNull()
