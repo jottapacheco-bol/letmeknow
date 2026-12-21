@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.1
+
+- Modo compacto (Ajustes del radio, tarjeta «Burbujas»): en vez de una burbuja por persona, una sola. Al llegar un mensaje se abre 5 segundos con la foto y el nombre de la persona o del grupo, y se vuelve a encoger. El numerito naranja dice cuántas conversaciones hay sin leer. Un toque abre de una vez la ventana con la última conversación. Al sostenerla se separa en todas las burbujas, con sus nombres, para escoger una; al cerrar la ventana, o a los 10 segundos sin tocar ninguna, vuelve a ser una sola.
+
 ## 1.1.0
 
 - LetMeKnow ya se oye encima del FM y de la música del Bluetooth del carro sin pararlos: el radio les baja el volumen mientras suena la voz, el tono o un audio, igual que con Google Maps. Al terminar, el radio vuelve a tener a Maps como app de navegación.

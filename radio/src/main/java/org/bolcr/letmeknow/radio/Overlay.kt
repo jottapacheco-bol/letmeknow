@@ -92,6 +92,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     fun stop() {
         Settings.watchers.remove(silence)
         Inbox.unwatch(watcher)
+        gatherNow()
         main.removeCallbacks(tick)
         settling.values.forEach { main.removeCallbacks(it) }
         settling.clear()
@@ -114,6 +115,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val SAMPLE_MS = 80L
         /** How long ☰ says who just wrote, with a window open on another conversation. */
         const val FLASH_MS = 5_000L
+        /** Tag of the one bubble of compact mode. */
+        const val COMPACT = "compact"
+        /** How long the held compact bubble stays spread out when nothing is chosen. */
+        const val SPREAD_MS = 10_000L
     }
 
     private fun changed(arrived: Notice?) {
@@ -158,15 +163,19 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         var first = true
         // The one that just arrived comes in whole, with its name, and folds in 5 seconds.
         if (arrived != null) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
-        notices.take(4).forEach { n ->
-            val b = bubble(n)
+        // Compact: only the newest conversation's bubble, counting conversations instead of messages; held, it
+        // spreads into all the bubbles, with their names, for a while ([spread]).
+        val compact = Settings.compact(context) && !spread
+        notices.take(if (compact) 1 else 4).forEach { n ->
+            val b = bubble(n, if (compact) notices.size else 0)
+            if (spread) shape(b as ViewGroup, folded = false, animated = false)
             rowOf[n.key] = b
             if (n.key == arrived?.key) foldLater(n.key, b)
             root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (!first) topMargin = look.px(22) })
             first = false
             if (n.key == arrived?.key) enter(b)
         }
-        if (notices.size > 4) {
+        if (!compact && notices.size > 4) {
             val more = text("+${notices.size - 4}", 20f, look.soft, bold = true).apply {
                 background = look.round(look.glass, 24, stroke = true)
                 setPadding(look.px(18), look.px(8), look.px(18), look.px(8))
@@ -197,7 +206,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** One conversation: the photo with the app's icon, the name, the app and time, and how many messages. */
-    private fun bubble(n: Notice): View {
+    private fun bubble(n: Notice, conversations: Int = 0): View {
+        // Compact mode ([conversations] > 0): one number, how many conversations wait, always on the photo.
+        val compact = conversations > 0
+        val count = if (compact) conversations else Inbox.count(n.key)
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -223,7 +235,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             marginStart = look.px(14)
             marginEnd = look.px(14)
         })
-        val badge = text(Inbox.count(n.key).toString(), 20f, Look.ON_ORANGE, bold = true).apply {
+        val badge = text(count.toString(), 20f, Look.ON_ORANGE, bold = true).apply {
             gravity = Gravity.CENTER
             background = look.round(Look.ORANGE, 20)
             minWidth = look.px(40)
@@ -231,7 +243,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         row.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(40)))
         // The small number on the ball's photo, for when the bubble is folded.
-        val mini = text(Inbox.count(n.key).toString(), 15f, Look.ON_ORANGE, bold = true).apply {
+        val mini = text(count.toString(), 15f, Look.ON_ORANGE, bold = true).apply {
             gravity = Gravity.CENTER
             background = look.round(Look.ORANGE, 15)
             minWidth = look.px(30)
@@ -245,14 +257,42 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (n.work) marginStart = -look.px(6) else marginEnd = -look.px(6)
             topMargin = -look.px(6)
         })
-        // One message only: no number, it isn't needed.
-        if (Inbox.count(n.key) < 2) { badge.visibility = View.GONE; mini.visibility = View.GONE }
+        // One message only: no number, it isn't needed. Compact: the big number is never shown, only the small one.
+        if (count < 2) { badge.visibility = View.GONE; mini.visibility = View.GONE }
+        if (compact) { badge.visibility = View.GONE; row.tag = COMPACT }
+        if (compact) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f }
         if (unfolded[n.key] == null) fold(row, animated = false)
-        drag(row, onHold = { openMute(n) }) {
+        drag(row, onHold = { if (compact) spreadOut() else openMute(n) }) {
             // Folded: the first touch shows the name again; the next one opens the message.
-            if (unfolded[n.key] == null) { unfold(n.key, row); foldLater(n.key, row) } else openPanel(n.key)
+            // Compact (and spread out from it): the touch opens that conversation right away.
+            if (compact || spread || unfolded[n.key] != null) openPanel(n.key) else { unfold(n.key, row); foldLater(n.key, row) }
         }
         return row
+    }
+
+    /** Compact mode, held: every conversation's bubble shows, open, until one is chosen or [SPREAD_MS] pass. */
+    private var spread = false
+    private val gather = Runnable { if (spread) { spread = false; refreshBubbles(null) } }
+
+    private fun spreadOut() {
+        spread = true
+        main.removeCallbacks(gather)
+        main.postDelayed(gather, SPREAD_MS)
+        refreshBubbles(null)
+        // They come out one after the other, from the edge.
+        (bubbles ?: return).let { root ->
+            for (i in 0 until root.childCount) {
+                val v = root.getChildAt(i)
+                v.alpha = 0f
+                main.postDelayed({ enter(v) }, i * 70L)
+            }
+        }
+    }
+
+    /** Back to the one bubble (a conversation was chosen). */
+    private fun gatherNow() {
+        main.removeCallbacks(gather)
+        spread = false
     }
 
     /** The bubble shown now for each conversation. */
@@ -308,8 +348,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             badge.layoutParams.width = (badgeW * k).toInt()
             words.alpha = (k * 1.6f - 0.6f).coerceIn(0f, 1f)
             badge.alpha = k
-            mini.alpha = 1 - k
-            mini.scaleX = 0.4f + 0.6f * (1 - k); mini.scaleY = mini.scaleX
+            // Compact: the small number stays on the photo, open or folded.
+            if (row.tag == COMPACT) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f } else {
+                mini.alpha = 1 - k
+                mini.scaleX = 0.4f + 0.6f * (1 - k); mini.scaleY = mini.scaleX
+            }
             row.setPadding(ballPad, 0, (ballPad + (endPad - ballPad) * k).toInt(), 0)
             row.requestLayout()
         }
@@ -774,6 +817,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun openPanel(key: String) {
         if (!allowed()) return
+        gatherNow()
         createPanel()
         showRead(key, fade = false)
     }
@@ -781,6 +825,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** «+6»: the window with every conversation, to choose one. */
     fun openAll() {
         if (!allowed()) return
+        gatherNow()
         createPanel()
         showAll()
     }

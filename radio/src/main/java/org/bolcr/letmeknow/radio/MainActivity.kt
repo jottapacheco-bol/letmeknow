@@ -275,6 +275,14 @@ class MainActivity : Activity() {
         }), spaced())
         CloudVoice.problem?.let { voiceState.text = "✗ $it"; voiceState.setTextColor(Look.RED) }
 
+        // Compact mode: one bubble for everyone instead of one per conversation.
+        col.addView(card(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("Burbujas", 22f, look.ink, true))
+            addView(switchRow(R.drawable.ic_chat, "Modo compacto", Settings.compact(this@MainActivity)) { Settings.setCompact(this@MainActivity, it) })
+            addView(text("Una sola burbuja para todos: se abre 5 segundos con quien acaba de escribir y el número dice cuántas conversaciones hay sin leer. Un toque abre la última; al sostenerla se separan todas por 10 segundos.", 16f, look.soft, false))
+        }), spaced())
+
         // When dragging the bubbles, how far behind each one follows the one next to it.
         val steps = row()
         listOf(0L to "Juntas", 100L to "0,1 s", 200L to "0,2 s", 300L to "0,3 s").forEachIndexed { i, (ms, label) ->
