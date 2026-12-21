@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.48
+
+- Panel de pruebas: «Prueba: abrir Bluetooth y refrescar». Abre la app del Bluetooth, lee el widget del radio, le pide que se actualice y lo lee otra vez, y deja escrito lo que vio.
+
 ## 1.0.47
 
 - «Voz alta»: al llegar a un audio que tiene su botón ▶, lo reproduce en vez de decir «Un mensaje de voz», y cuando termina sigue con el siguiente mensaje.

@@ -386,6 +386,21 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
         }
         line("Leer botones" to { FmWidget.buttons() }, "¿Suena el FM?" to { FmWidget.state() })
+        line("Prueba: abrir Bluetooth y refrescar" to {
+            // Opens the Bluetooth app from here (no home screen in between), then reads the widget, asks it to
+            // refresh and reads it again; the lines stay written here for when the pastor comes back.
+            val log = StringBuilder()
+            fun note(s: String) { log.append(s).append('\n'); result.text = log }
+            fun read() = when (FmWidget.playing()) { true -> "⏸"; false -> "▶"; null -> "?" }
+            note("Antes: el widget dice " + read())
+            lab.openBluetooth()
+            playing.postDelayed({
+                note("Con el Bluetooth abierto (3 s): " + read())
+                note(if (FmWidget.refresh(this)) "Pedí refrescar el widget." else "No pude pedir el refresco.")
+                playing.postDelayed({ note("Después de refrescar (2 s): " + read()) }, 2_000)
+            }, 3_000)
+            "Abriendo el Bluetooth…"
+        })
         line("Tocar ▶/⏸" to { if (FmWidget.press()) "Toqué el botón del centro." else "No encontré el botón del centro." })
         box.addView(pill("Hablar", Look.BLUE, Look.ON_BLUE) { result.text = "Preparando la voz…"; lab.speak { result.text = it } },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(16) })

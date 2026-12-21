@@ -134,6 +134,19 @@ object FmWidget {
         return filled < 3
     }
 
+    /**
+     * Asks the widget's app to draw it again with the FM's state of now (as the home screen gets when it shows): the
+     * copy kept here is otherwise only updated when the home screen appears.
+     */
+    fun refresh(c: Context): Boolean = runCatching {
+        val id = view?.appWidgetId ?: return false
+        val info = AppWidgetManager.getInstance(c).getAppWidgetInfo(id) ?: return false
+        c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+            .setComponent(info.provider)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)))
+        true
+    }.getOrDefault(false)
+
     /** Presses the middle button (pause or play, whichever it shows). */
     fun press(): Boolean = middle()?.performClick() == true
 
