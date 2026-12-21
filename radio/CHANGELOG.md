@@ -2,7 +2,9 @@
 
 ## 1.1.1
 
-- Modo compacto (Ajustes del radio, tarjeta «Burbujas»): en vez de una burbuja por persona, una sola. Al llegar un mensaje se abre 5 segundos con la foto y el nombre de la persona o del grupo, y se vuelve a encoger. El numerito naranja dice cuántas conversaciones hay sin leer. Un toque abre de una vez la ventana con la última conversación. Al sostenerla se separa en todas las burbujas, con sus nombres, para escoger una; al cerrar la ventana, o a los 10 segundos sin tocar ninguna, vuelve a ser una sola.
+- Modo compacto (Ajustes del radio, tarjeta «Burbujas»): en vez de una burbuja por persona sale una sola, la de LetMeKnow, con la campana y un numerito de cuántas conversaciones hay sin leer.
+- Al llegar un mensaje, esa burbuja se abre 5 segundos con la foto y el nombre de la persona o del grupo, y vuelve a ser la campana.
+- Un toque a la campana abre de una vez la ventana con la última conversación. Al sostenerla salen debajo todas las conversaciones, con sus nombres; un toque a la campana las recoge otra vez.
 
 ## 1.1.0
 

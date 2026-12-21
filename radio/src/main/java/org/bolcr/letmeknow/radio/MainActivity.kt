@@ -280,7 +280,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(text("Burbujas", 22f, look.ink, true))
             addView(switchRow(R.drawable.ic_chat, "Modo compacto", Settings.compact(this@MainActivity)) { Settings.setCompact(this@MainActivity, it) })
-            addView(text("Una sola burbuja para todos: se abre 5 segundos con quien acaba de escribir y el número dice cuántas conversaciones hay sin leer. Un toque abre la última; al sostenerla se separan todas por 10 segundos.", 16f, look.soft, false))
+            addView(text("Una sola burbuja, la de LetMeKnow: se abre 5 segundos con quien acaba de escribir y el número dice cuántas conversaciones hay sin leer. Un toque abre la última. Al sostenerla salen todas; otro toque las recoge.", 16f, look.soft, false))
         }), spaced())
 
         // When dragging the bubbles, how far behind each one follows the one next to it.

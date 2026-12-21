@@ -92,7 +92,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     fun stop() {
         Settings.watchers.remove(silence)
         Inbox.unwatch(watcher)
-        gatherNow()
         main.removeCallbacks(tick)
         settling.values.forEach { main.removeCallbacks(it) }
         settling.clear()
@@ -117,8 +116,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val FLASH_MS = 5_000L
         /** Tag of the one bubble of compact mode. */
         const val COMPACT = "compact"
-        /** How long the held compact bubble stays spread out when nothing is chosen. */
-        const val SPREAD_MS = 10_000L
+        /** Tag of LetMeKnow's bell in compact mode's bubble. */
+        const val BELL = "bell"
     }
 
     private fun changed(arrived: Notice?) {
@@ -161,21 +160,40 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         rowOf.clear()
         root.gravity = if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END
         var first = true
-        // The one that just arrived comes in whole, with its name, and folds in 5 seconds.
-        if (arrived != null) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
-        // Compact: only the newest conversation's bubble, counting conversations instead of messages; held, it
-        // spreads into all the bubbles, with their names, for a while ([spread]).
-        val compact = Settings.compact(context) && !spread
-        notices.take(if (compact) 1 else 4).forEach { n ->
-            val b = bubble(n, if (compact) notices.size else 0)
+        val compact = Settings.compact(context)
+        if (!compact) spread = false
+        // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
+        // compact bubble, they all show their names already).
+        if (arrived != null && !spread) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
+        // Compact: LetMeKnow's own bubble, always first, counting conversations. Folded it is the bell; a new message
+        // opens it with who wrote for 5 seconds. Held, every conversation comes out under it ([spread]) until it is
+        // touched again.
+        if (compact) {
+            val newest = notices.first()
+            val bell = bubble(newest, notices.size)
+            if (spread) fold(bell as ViewGroup, animated = false)
+            else {
+                rowOf[newest.key] = bell
+                if (newest.key == arrived?.key) foldLater(newest.key, bell)
+            }
+            root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
+            first = false
+            if (!spread) {
+                if (newest.key == arrived?.key) enter(bell)
+                return
+            }
+        }
+        notices.take(4).forEach { n ->
+            val b = bubble(n)
+            // Out of the compact bubble: with their names, to choose one.
             if (spread) shape(b as ViewGroup, folded = false, animated = false)
             rowOf[n.key] = b
-            if (n.key == arrived?.key) foldLater(n.key, b)
+            if (n.key == arrived?.key && !spread) foldLater(n.key, b)
             root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (!first) topMargin = look.px(22) })
             first = false
             if (n.key == arrived?.key) enter(b)
         }
-        if (!compact && notices.size > 4) {
+        if (notices.size > 4) {
             val more = text("+${notices.size - 4}", 20f, look.soft, bold = true).apply {
                 background = look.round(look.glass, 24, stroke = true)
                 setPadding(look.px(18), look.px(8), look.px(18), look.px(8))
@@ -207,7 +225,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /** One conversation: the photo with the app's icon, the name, the app and time, and how many messages. */
     private fun bubble(n: Notice, conversations: Int = 0): View {
-        // Compact mode ([conversations] > 0): one number, how many conversations wait, always on the photo.
+        // Compact mode's own bubble ([conversations] > 0): LetMeKnow's bell when folded, [n] when open, and one
+        // number, how many conversations wait, always on the photo.
         val compact = conversations > 0
         val count = if (compact) conversations else Inbox.count(n.key)
         val row = LinearLayout(context).apply {
@@ -224,6 +243,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             clipToPadding = false
         }
         row.addView(avatar(n, 64), LinearLayout.LayoutParams(look.px(64), look.px(64)))
+        if (compact) (row.getChildAt(0) as FrameLayout).addView(bell(), FrameLayout.LayoutParams(look.px(64), look.px(64)))
         val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         words.addView(text(n.title.ifBlank { n.app }, 24f, look.ink, bold = true).apply {
             maxWidth = look.px(230)
@@ -262,37 +282,51 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (compact) { badge.visibility = View.GONE; row.tag = COMPACT }
         if (compact) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f }
         if (unfolded[n.key] == null) fold(row, animated = false)
-        drag(row, onHold = { if (compact) spreadOut() else openMute(n) }) {
+        if (compact) drag(row, onHold = { if (spread) gather() else spreadOut() }) {
+            // The bell: a touch opens the newest conversation, or gathers the ones that came out.
+            if (spread) gather() else openPanel(n.key)
+        } else drag(row, onHold = { openMute(n) }) {
             // Folded: the first touch shows the name again; the next one opens the message.
-            // Compact (and spread out from it): the touch opens that conversation right away.
-            if (compact || spread || unfolded[n.key] != null) openPanel(n.key) else { unfold(n.key, row); foldLater(n.key, row) }
+            // Out of the compact bubble: the touch opens that conversation right away.
+            if (spread || unfolded[n.key] != null) openPanel(n.key) else { unfold(n.key, row); foldLater(n.key, row) }
         }
         return row
     }
 
-    /** Compact mode, held: every conversation's bubble shows, open, until one is chosen or [SPREAD_MS] pass. */
+    /** LetMeKnow's round bell, over the photo of compact mode's bubble while it is folded. */
+    private fun bell(): View = FrameLayout(context).apply {
+        tag = BELL
+        background = look.oval(0xFF14171C.toInt())
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
+        }
+        clipToOutline = true
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            // The launcher's drawing is small inside its safe zone: grown to fill the ball.
+            scaleX = 1.7f; scaleY = 1.7f
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again. */
     private var spread = false
-    private val gather = Runnable { if (spread) { spread = false; refreshBubbles(null) } }
+
+    private fun gather() {
+        spread = false
+        refreshBubbles(null)
+    }
 
     private fun spreadOut() {
         spread = true
-        main.removeCallbacks(gather)
-        main.postDelayed(gather, SPREAD_MS)
         refreshBubbles(null)
-        // They come out one after the other, from the edge.
+        // They come out one after the other, from the edge; the bell stays.
         (bubbles ?: return).let { root ->
-            for (i in 0 until root.childCount) {
+            for (i in 1 until root.childCount) {
                 val v = root.getChildAt(i)
                 v.alpha = 0f
                 main.postDelayed({ enter(v) }, i * 70L)
             }
         }
-    }
-
-    /** Back to the one bubble (a conversation was chosen). */
-    private fun gatherNow() {
-        main.removeCallbacks(gather)
-        spread = false
     }
 
     /** The bubble shown now for each conversation. */
@@ -348,7 +382,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             badge.layoutParams.width = (badgeW * k).toInt()
             words.alpha = (k * 1.6f - 0.6f).coerceIn(0f, 1f)
             badge.alpha = k
-            // Compact: the small number stays on the photo, open or folded.
+            // Compact: the bell shows only folded; the small number stays on the photo, open or folded.
+            (row.getChildAt(0) as ViewGroup).findViewWithTag<View>(BELL)?.alpha = 1 - k
             if (row.tag == COMPACT) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f } else {
                 mini.alpha = 1 - k
                 mini.scaleX = 0.4f + 0.6f * (1 - k); mini.scaleY = mini.scaleX
@@ -817,7 +852,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun openPanel(key: String) {
         if (!allowed()) return
-        gatherNow()
         createPanel()
         showRead(key, fade = false)
     }
@@ -825,7 +859,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** «+6»: the window with every conversation, to choose one. */
     fun openAll() {
         if (!allowed()) return
-        gatherNow()
         createPanel()
         showAll()
     }
