@@ -1301,9 +1301,19 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         chainNow = v
         chatScroll?.smoothScrollTo(0, (v.top - look.px(8)).coerceAtLeast(0))
         if (first) lastSender = null
+        // An audio with its play button here: it is played instead of saying that it is one; the reading goes on
+        // when it ends.
+        if (m.audio != null) playButton(v)?.let { speaker.stop(); it.performClick(); return true }
         val what = if (m.voice || m.audio != null) "Un mensaje de voz." else m.text
         speaker.say(inWindow(n, m.sender, what), if (Settings.female(context, n)) CloudVoice.FEMALE else CloudVoice.MALE)
         return true
+    }
+
+    /** The audio's play button inside a message's view, if it has one that can play now. */
+    private fun playButton(v: View): View? {
+        if (v.contentDescription == "Oír el audio" && v.hasOnClickListeners()) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) playButton(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     /** Who said the last message read in the open window, so the same person in a row is not named again. */
@@ -1826,7 +1836,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             line.scaleX = 0f
             time.text = clock(total)
             it.seekTo(0)
-            next()
+            // Played while reading aloud: the reading goes on with the next message.
+            if (!readNext()) next()
         }
         if (startRow == n.key) { startRow = null; button.post { if (!mp.isPlaying) button.performClick() } }
         // Already playing by itself ("leer solo"): the line and the button pick it up where it is.

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.47
+
+- «Voz alta»: al llegar a un audio que tiene su botón ▶, lo reproduce en vez de decir «Un mensaje de voz», y cuando termina sigue con el siguiente mensaje.
+
 ## 1.0.46
 
 - Con el FM sonando, LetMeKnow ahora se oye: antes de sonar, toca el botón ⏸ del widget del radio (escogido una vez en el panel), habla, y cuando todo queda en silencio lo toca otra vez para que el FM siga. Si el widget muestra ▶ (FM en pausa o Bluetooth sonando), no toca nada.
