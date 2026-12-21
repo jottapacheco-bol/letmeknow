@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.0.40
+
+- Un video que se pausó mientras LetMeKnow hablaba sigue en pausa si se abre la ventana, y vuelve a sonar cuando se cierra.
+
 ## 1.0.39
 
 - Prueba: antes de hablar, LetMeKnow pausa lo que suena en el radio (el FM o una app de música) y lo vuelve a poner cuando termina, como cuando se pausa a mano. La app del Bluetooth no se pausa: ahí la voz sale por el teléfono.

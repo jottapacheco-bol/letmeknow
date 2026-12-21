@@ -52,6 +52,13 @@ object Quiet {
         holding = false
     }
 
+    /** Gives away the paused ones that [take] wants (the window keeps a video paused until it closes). */
+    fun handOver(take: (MediaController) -> Boolean): List<MediaController> {
+        val mine = paused.filter(take)
+        paused.removeAll(mine)
+        return mine
+    }
+
     private const val CHECK_MS = 400L
     /** About 1.2 s of quiet before the radio plays again. */
     private const val QUIET_CHECKS = 3
