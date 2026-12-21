@@ -917,7 +917,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val n = find(key) ?: return closePanel()
         kept = n
         // Another conversation: what was being read stops, so the speaker button is ready to read this one.
-        if (openKey != key && (chain.isNotEmpty() || chainNow != null || speaker.speaking)) { stopChain(); speaker.stop() }
+        if (openKey != null && openKey != key && (chain.isNotEmpty() || chainNow != null || speaker.speaking)) { stopChain(); speaker.stop() }
         stopChain()
         mode = Mode.READ
         if (openKey != key) lastSender = null
