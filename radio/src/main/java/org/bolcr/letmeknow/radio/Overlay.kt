@@ -275,10 +275,12 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
         var y = p.y + pad - look.px(22) - (box.measuredHeight - box.paddingBottom)
-        // No room for all of them above the bell: the bell comes down just enough, as when it is let go there.
-        if (y < 0) {
-            p.y -= y
-            y = 0
+        // No room for all of them above the bell (and under Android's top bar, when it shows): the bell comes down
+        // just enough, as when it is let go there.
+        val highest = (topBar() - pad).coerceAtLeast(0)
+        if (y < highest) {
+            p.y += highest - y
+            y = highest
             Settings.setBubblesY(context, p.y)
             bubbles?.let { b -> runCatching { wm.updateViewLayout(b, p) } }
         }
@@ -309,10 +311,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val bellTop = rootAt[1] + bell.top
         val lastBottom = fanAt[1] + f.getChildAt(f.childCount - 1).bottom
         val off = bellTop - look.px(22) - lastBottom
-        if (off == 0 || params.y + off < 0) return
+        if (off == 0 || params.y + off < (topBar() - f.paddingTop).coerceAtLeast(0)) return
         params.y += off
         runCatching { wm.updateViewLayout(f, params) }
     }
+
+    /** How tall Android's bar at the top of the screen is, while it shows; no bubble goes under it. */
+    private fun topBar(): Int = (bubbles?.rootWindowInsets?.systemWindowInsetTop ?: 0).coerceAtLeast(0)
 
     private fun dropFan() {
         fan?.let { f -> runCatching { wm.removeView(f) } }
@@ -847,7 +852,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
 
         /** How high and how low the touched one may go so that none of them leaves the screen, above or below. */
-        private val topmost = -below.minOrNull()!!
+        private val topmost = topBar() - below.minOrNull()!!
         private val deepest get() = context.resources.displayMetrics.heightPixels -
             rows.indices.maxOf { below[it] + rows[it].height }
 
@@ -901,9 +906,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val right = if (wasLeft) width else rootAt[0] + root.width + params.x
             val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
             // Spread upward, the conversations above the bell must fit under the top of the screen too.
-            val highest = above?.let { f ->
-                insetY + (look.px(22) + f.height - f.paddingBottom - root.paddingTop).coerceAtLeast(0)
-            }?.coerceAtMost(lowest) ?: insetY
+            // Under Android's top bar when it shows; spread upward, the conversations above the bell fit there too.
+            val bar = topBar()
+            val own = (bar - root.paddingTop).coerceAtLeast(0)
+            val fanNeeds = above?.let { f ->
+                look.px(22) + f.height - f.paddingBottom - root.paddingTop + (bar - f.paddingTop).coerceAtLeast(0)
+            } ?: 0
+            val highest = (insetY + maxOf(own, fanNeeds)).coerceAtMost(lowest)
             val a = rows[anchor]
             val winTop = (lead.top + below[anchor] - a.top).coerceIn(highest, lowest)
             val room = (width - root.width).coerceAtLeast(0)

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.22
+
+- Las burbujas ya no quedan debajo de la barra de arriba de Android cuando está visible: ni al arrastrar, ni al soltar, ni las conversaciones que salen hacia arriba.
+
 ## 1.1.21
 
 - Modo compacto, hacia arriba: abajo en el borde, la conversación más cercana ya no tapa la campana. Las conversaciones se colocan donde la campana quedó de verdad.
