@@ -251,7 +251,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             clipToPadding = false
         }
         row.addView(avatar(n, 64), LinearLayout.LayoutParams(look.px(64), look.px(64)))
-        if (compact) (row.getChildAt(0) as FrameLayout).addView(bell(), FrameLayout.LayoutParams(look.px(64), look.px(64)))
+        // The bell covers the whole ball (the photo and the row's edge around it), so nothing peeks out around it.
+        if (compact) (row.getChildAt(0) as FrameLayout).addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84), Gravity.CENTER).apply {
+            setMargins(-look.px(10), -look.px(10), -look.px(10), -look.px(10))
+        })
         val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         words.addView(text(n.title.ifBlank { n.app }, 24f, look.ink, bold = true).apply {
             maxWidth = look.px(230)
@@ -302,18 +305,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** LetMeKnow's round bell, over the photo of compact mode's bubble while it is folded. */
-    private fun bell(): View = FrameLayout(context).apply {
+    private fun bell(): View = View(context).apply {
         tag = BELL
-        background = look.oval(0xFF14171C.toInt())
-        outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
-        }
-        clipToOutline = true
-        addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_launcher_foreground)
-            // The launcher's drawing is small inside its safe zone: grown to fill the ball.
-            scaleX = 1.7f; scaleY = 1.7f
-        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        background = BellBall(context.getDrawable(R.drawable.ic_launcher_foreground)!!.mutate(), look.px(2.5f).toFloat(),
+            if (look.dark) android.graphics.Color.argb(235, 206, 212, 222) else android.graphics.Color.argb(235, 120, 128, 140))
     }
 
     /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again or a window opens. */
@@ -431,8 +426,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             badge.layoutParams.width = (badgeW * k).toInt()
             words.alpha = (k * 1.6f - 0.6f).coerceIn(0f, 1f)
             badge.alpha = k
-            // Compact: the bell shows only folded; the small number stays on the photo, open or folded.
-            (row.getChildAt(0) as ViewGroup).findViewWithTag<View>(BELL)?.alpha = 1 - k
+            // Compact: the bell shows only folded, and then the photo and its marks (app, briefcase) are hidden under
+            // it; the small number stays on the photo, open or folded.
+            val face = row.getChildAt(0) as ViewGroup
+            face.findViewWithTag<View>(BELL)?.let { bell ->
+                bell.alpha = 1 - k
+                for (i in 0 until face.childCount) face.getChildAt(i).let { if (it !== bell && it !== mini) it.alpha = k }
+            }
             if (row.tag == COMPACT) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f } else {
                 mini.alpha = 1 - k
                 mini.scaleX = 0.4f + 0.6f * (1 - k); mini.scaleY = mini.scaleX
@@ -2749,6 +2749,41 @@ class FloatShadow(private val glass: android.graphics.drawable.Drawable, color: 
     override fun getOutline(outline: Outline) = glass.getOutline(outline)
     override fun setAlpha(alpha: Int) { glass.alpha = alpha }
     override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { glass.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * LetMeKnow's bell as a ball: a dark disc with a light, smooth edge, the launcher's drawing big inside it. Drawn by hand
+ * and clipped with a path: the bubbles' window isn't hardware accelerated, so a view's round outline doesn't clip there
+ * (that left the photo's edge showing as a dotted ring).
+ */
+class BellBall(private val art: android.graphics.drawable.Drawable, private val stroke: Float, edge: Int) :
+    android.graphics.drawable.Drawable() {
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF14171C.toInt() }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; color = edge }
+    private val clip = android.graphics.Path()
+
+    override fun draw(canvas: Canvas) {
+        val cx = bounds.exactCenterX()
+        val cy = bounds.exactCenterY()
+        val r = minOf(bounds.width(), bounds.height()) / 2f
+        canvas.drawCircle(cx, cy, r, disc)
+        // The orange circle is about a third of the launcher's drawing: 1.4 times the ball makes it half of the ball,
+        // with the light-blue waves still inside the edge.
+        val half = (r * 1.4f).toInt()
+        clip.reset()
+        clip.addCircle(cx, cy, r - stroke, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        art.setBounds(cx.toInt() - half, cy.toInt() - half, cx.toInt() + half, cy.toInt() + half)
+        art.draw(canvas)
+        canvas.restore()
+        canvas.drawCircle(cx, cy, r - stroke / 2, ring)
+    }
+
+    override fun setAlpha(alpha: Int) { disc.alpha = alpha; ring.alpha = alpha; art.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) = Unit
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

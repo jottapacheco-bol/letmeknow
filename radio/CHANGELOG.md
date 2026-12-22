@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.3
+
+- Modo compacto: la campana ahora llena toda la bolita, más grande, con un borde claro y liso. Ya no se asoman por detrás la foto, el maletín del trabajo ni el iconito de la app.
+
 ## 1.1.2
 
 - Modo compacto: al sostener la campana, las conversaciones salen abiertas, con su nombre, y un solo toque abre la que escoja. Menos toques mientras maneja.
