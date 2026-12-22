@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.4
+
+- Modo compacto: nuevo ajuste en la tarjeta «Burbujas» para que, al sostener la campana, las conversaciones salgan hacia abajo o hacia arriba. La campana se queda en su lugar; hacia arriba, la conversación más nueva queda pegada a ella.
+
 ## 1.1.3
 
 - Modo compacto: la campana ahora llena toda la bolita, más grande, con un borde claro y liso. Ya no se asoman por detrás la foto, el maletín del trabajo ni el iconito de la app.

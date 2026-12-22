@@ -156,20 +156,21 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         val root = bubbles ?: createBubbles()
         // Compact mode: the bell already on screen opens in place for a new message, instead of coming in again.
-        val bellShown = root.visibility == View.VISIBLE && root.childCount > 0 && root.getChildAt(0).tag == COMPACT
+        val bellShown = root.visibility == View.VISIBLE && bellIn(root) != null
+        // Where the compact bell is now on the screen (the window's top when there is none yet).
+        val bellY = (bubblesParams?.y ?: 0) + (bellIn(root)?.takeIf { root.isLaidOut }?.let { it.top - root.paddingTop } ?: 0)
         root.visibility = View.VISIBLE
         root.removeAllViews()
         rowOf.clear()
         root.gravity = if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END
-        var first = true
         val compact = Settings.compact(context)
         if (!compact) spread = false
         // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
         // compact bubble, they all show their names already).
         if (arrived != null && !spread) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
-        // Compact: LetMeKnow's own bubble, always first, counting conversations. Folded it is the bell; a new message
-        // opens it with who wrote for 5 seconds. Held, every conversation comes out under it ([spread]) until it is
-        // touched again.
+        // Compact: LetMeKnow's own bubble, counting conversations. Folded it is the bell; a new message opens it with
+        // who wrote for 5 seconds. Held, every conversation comes out under it, or above it ([Settings.spreadUp]),
+        // until it is touched again ([spread]). The bell itself stays where it is on the screen.
         if (compact) {
             val newest = notices.first()
             val bell = bubble(newest, notices.size)
@@ -178,37 +179,73 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 rowOf[newest.key] = bell
                 if (newest.key == arrived?.key) foldLater(newest.key, bell)
             }
-            root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
-            first = false
-            if (!spread) {
-                if (newest.key == arrived?.key) {
-                    if (bellShown) {
-                        // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
-                        fold(bell as ViewGroup, animated = false)
-                        bell.post { if (bell.isAttachedToWindow) { unfold(newest.key, bell); popBell() } }
-                    } else enter(bell)
-                }
-                return
+            val up = spread && Settings.spreadUp(context)
+            if (spread && up) addConversations(root, notices, arrived, upward = true)
+            root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (root.childCount > 0) topMargin = look.px(22) })
+            if (spread && !up) addConversations(root, notices, arrived, upward = false)
+            keepBellAt(root, bellY)
+            if (!spread && newest.key == arrived?.key) {
+                if (bellShown) {
+                    // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
+                    fold(bell as ViewGroup, animated = false)
+                    bell.post { if (bell.isAttachedToWindow) { unfold(newest.key, bell); popBell() } }
+                } else enter(bell)
             }
+            return
         }
+        addConversations(root, notices, arrived, upward = false)
+    }
+
+    /**
+     * Every conversation's bubble (four at most, then «+N»), top to bottom, or bottom to top when [upward]: then the
+     * newest is the nearest to the compact bell, which comes after them.
+     */
+    private fun addConversations(root: LinearLayout, notices: List<Notice>, arrived: Notice?, upward: Boolean) {
+        val views = ArrayList<Pair<View, LinearLayout.LayoutParams>>()
         notices.take(4).forEach { n ->
             val b = bubble(n)
             // Out of the compact bubble: with their names, to choose one.
             if (spread) shape(b as ViewGroup, folded = false, animated = false)
             rowOf[n.key] = b
             if (n.key == arrived?.key && !spread) foldLater(n.key, b)
-            root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (!first) topMargin = look.px(22) })
-            first = false
-            if (n.key == arrived?.key) enter(b)
+            views += b to LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { topMargin = look.px(22) }
         }
         if (notices.size > 4) {
             val more = text("+${notices.size - 4}", 20f, look.soft, bold = true).apply {
                 background = look.round(look.glass, 24, stroke = true)
                 setPadding(look.px(18), look.px(8), look.px(18), look.px(8))
             }
-            root.addView(more, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
             drag(more) { openAll() }
+            views += more to LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) }
         }
+        if (upward) views.reverse()
+        views.forEach { (v, lp) ->
+            if (root.childCount == 0) lp.topMargin = 0
+            root.addView(v, lp)
+        }
+        notices.take(4).forEach { n -> if (n.key == arrived?.key) rowOf[n.key]?.let { enter(it) } }
+    }
+
+    /** The compact bell, wherever it is among the bubbles, or null. */
+    private fun bellIn(root: ViewGroup): View? = (0 until root.childCount).map { root.getChildAt(it) }.firstOrNull { it.tag == COMPACT }
+
+    /**
+     * Moves the bubbles' window so the compact bell stays at [bellY] on the screen, with the conversations above it or
+     * not. Done before the first drawing, from the measured sizes, so nothing jumps.
+     */
+    private fun keepBellAt(root: LinearLayout, bellY: Int) {
+        val p = bubblesParams ?: return
+        val bell = bellIn(root) ?: return
+        root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        var above = 0
+        for (i in 0 until root.childCount) {
+            val c = root.getChildAt(i)
+            above += (c.layoutParams as LinearLayout.LayoutParams).topMargin
+            if (c === bell) break
+            above += c.measuredHeight
+        }
+        val y = (bellY - above).coerceAtLeast(0)
+        if (p.y != y) { p.y = y; runCatching { wm.updateViewLayout(root, p) } }
     }
 
     private fun createBubbles(): LinearLayout {
@@ -317,32 +354,32 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** While the bubbles fly back into the bell: a second touch waits. */
     private var gathering = false
 
-    /** The bubbles that came out fly up into the bell, shrinking and fading one after the other, then it is alone. */
+    /** The bubbles that came out fly into the bell, shrinking and fading, the farthest first, then it is alone. */
     private fun gather() {
         if (gathering) return
         spread = false
         val root = bubbles
-        val bell = root?.getChildAt(0)
+        val bell = root?.let { bellIn(it) }
         if (root == null || bell == null || root.childCount < 2) { refreshBubbles(null); return }
         gathering = true
-        val last = root.childCount - 1
-        for (i in last downTo 1) {
-            val v = root.getChildAt(i)
+        val others = (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== bell }
+            .sortedByDescending { abs(it.top - bell.top) }
+        others.forEachIndexed { i, v ->
             v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
             v.animate()
                 .translationY((bell.top - v.top).toFloat())
                 .scaleX(0.3f).scaleY(0.3f).alpha(0f)
-                .setStartDelay((last - i) * 60L)
+                .setStartDelay(i * 60L)
                 .setDuration(320)
                 .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
-                .withEndAction { if (i == 1) { gathering = false; refreshBubbles(null); popBell() } }
+                .withEndAction { if (i == others.size - 1) { gathering = false; refreshBubbles(null); popBell() } }
                 .start()
         }
     }
 
     /** The bell swallows them: it bounces a little, its number too. */
     private fun popBell() {
-        val bell = bubbles?.getChildAt(0) ?: return
+        val bell = bubbles?.let { bellIn(it) } ?: return
         ObjectAnimator.ofPropertyValuesHolder(bell,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f, 1f),
             PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f, 1f)).apply {
@@ -356,18 +393,19 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         spread = true
         refreshBubbles(null)
         popBell()
-        // They come out one after the other from under the bell, growing as they drop to their places.
+        // They come out one after the other from the bell, the nearest first, growing as they go to their places
+        // (down, or up when chosen so).
         val root = bubbles ?: return
-        for (i in 1 until root.childCount) root.getChildAt(i).alpha = 0f
+        val bell = bellIn(root) ?: return
+        val others = (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== bell }
+        others.forEach { it.alpha = 0f }
         root.post {
-            val bell = root.getChildAt(0) ?: return@post
-            for (i in 1 until root.childCount) {
-                val v = root.getChildAt(i)
+            others.sortedBy { abs(it.top - bell.top) }.forEachIndexed { i, v ->
                 v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
                 v.translationY = (bell.top - v.top).toFloat()
                 v.scaleX = 0.3f; v.scaleY = 0.3f
                 v.animate().translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
-                    .setStartDelay((i - 1) * 70L).setDuration(460)
+                    .setStartDelay(i * 70L).setDuration(460)
                     .setInterpolator(OvershootInterpolator(1.2f)).start()
             }
         }

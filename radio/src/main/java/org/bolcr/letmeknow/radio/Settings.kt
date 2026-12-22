@@ -90,6 +90,10 @@ object Settings {
         changed()
     }
 
+    /** Compact mode: the conversations come out above the bell instead of below it. */
+    fun spreadUp(c: Context): Boolean = prefs(c).getBoolean("spreadUp", false)
+    fun setSpreadUp(c: Context, v: Boolean) = prefs(c).edit().putBoolean("spreadUp", v).apply()
+
     /** Where the message window was left (moved with the finger), its top-left corner. -1: as drawn. */
     fun panelX(c: Context): Int = prefs(c).getInt("panelX", -1)
     fun panelY(c: Context): Int = prefs(c).getInt("panelY", -1)

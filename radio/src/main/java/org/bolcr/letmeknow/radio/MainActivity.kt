@@ -279,8 +279,29 @@ class MainActivity : Activity() {
         col.addView(card(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text("Burbujas", 22f, look.ink, true))
-            addView(switchRow(R.drawable.ic_chat, "Modo compacto", Settings.compact(this@MainActivity)) { Settings.setCompact(this@MainActivity, it) })
+            addView(switchRow(R.drawable.ic_chat, "Modo compacto", Settings.compact(this@MainActivity)) { Settings.setCompact(this@MainActivity, it); build() })
             addView(text("Una sola burbuja, la de LetMeKnow: se abre 5 segundos con quien acaba de escribir y el número dice cuántas conversaciones hay sin leer. Un toque abre la última. Al sostenerla salen todas; otro toque las recoge.", 16f, look.soft, false))
+            // Which way they come out when the bell is held: only with compact mode on.
+            if (Settings.compact(this@MainActivity)) {
+                addView(text("Al sostener la campana, las conversaciones salen:", 18f, look.soft, false),
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
+                val ways = row()
+                listOf(false to "Hacia abajo", true to "Hacia arriba").forEachIndexed { i, (up, label) ->
+                    val on = Settings.spreadUp(this@MainActivity) == up
+                    ways.addView(pill(label, if (on) Look.ORANGE else look.chip, if (on) Look.ON_ORANGE else look.ink) {
+                        Settings.setSpreadUp(this@MainActivity, up)
+                        build()
+                    }.apply {
+                        val d = getDrawable(if (up) R.drawable.ic_up else R.drawable.ic_down)!!.mutate()
+                        d.setTint(if (on) Look.ON_ORANGE else look.ink)
+                        d.setBounds(0, 0, look.px(28), look.px(28))
+                        text = android.text.SpannableString("  $label").apply {
+                            setSpan(android.text.style.ImageSpan(d, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM), 0, 1, 0)
+                        }
+                    }, LinearLayout.LayoutParams(0, look.px(72), 1f).apply { if (i == 0) marginEnd = look.px(12) })
+                }
+                addView(ways, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
+            }
         }), spaced())
 
         // When dragging the bubbles, how far behind each one follows the one next to it.
