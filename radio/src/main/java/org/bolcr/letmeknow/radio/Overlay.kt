@@ -98,6 +98,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         closePanel(animated = false)
         bubbles?.let { runCatching { wm.removeView(it) } }
         bubbles = null
+        dropFan()
         ready?.second?.let { runCatching { it.release() } }
         ready = null
         speaker.shutdown()
@@ -152,6 +153,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val notices = if (Settings.muted()) emptyList() else Inbox.all.filter { !Settings.muted(it) }
         if (notices.isEmpty() || panel != null) {
             bubbles?.visibility = View.GONE
+            dropFan()
             return
         }
         val root = bubbles ?: createBubbles()
@@ -161,11 +163,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         root.removeAllViews()
         rowOf.clear()
         val compact = Settings.compact(context)
-        // Upward, the bubbles sit on the window's bottom: while the radio is still moving the window to its new place
-        // and size, the bell drawn in the old window is already where it belongs (it jumped for a moment otherwise).
-        root.gravity = (if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END) or
-            (if (compact && Settings.spreadUp(context)) Gravity.BOTTOM else Gravity.TOP)
+        root.gravity = if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END
         if (!compact) spread = false
+        if (!spread) dropFan()
         // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
         // compact bubble, they all show their names already).
         if (arrived != null && !spread) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
@@ -180,11 +180,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 rowOf[newest.key] = bell
                 if (newest.key == arrived?.key) foldLater(newest.key, bell)
             }
-            val up = spread && Settings.spreadUp(context)
-            if (spread && up) addConversations(root, notices, arrived, upward = true)
-            root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (root.childCount > 0) topMargin = look.px(22) })
-            if (spread && !up) addConversations(root, notices, arrived, upward = false)
-            if (!(spread && Settings.spreadUp(context))) anchorTop(root)
+            root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
+            // Downward they come out in the bell's own window, which only grows down. Upward they come out in a
+            // window of their own ([fan]) above it: growing the bell's window upward meant moving it too, and the
+            // radio drew the bell in the wrong place for a moment.
+            if (spread) { if (Settings.spreadUp(context)) showFan(notices, arrived) else addConversations(root, notices, arrived, upward = false) }
             if (!spread && newest.key == arrived?.key) {
                 if (bellShown) {
                     // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
@@ -194,7 +194,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             }
             return
         }
-        anchorTop(root)
         addConversations(root, notices, arrived, upward = false)
     }
 
@@ -231,54 +230,56 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** The compact bell, wherever it is among the bubbles, or null. */
     private fun bellIn(root: ViewGroup): View? = (0 until root.childCount).map { root.getChildAt(it) }.firstOrNull { it.tag == COMPACT }
 
-    /*
-     * Spreading upward, the bubbles' window is held by its bottom edge instead of its top: then it only grows upward
-     * and the bell, at its bottom, stays put. Moving and resizing the window at once made the radio draw the bell in
-     * the wrong place for a moment. Its top edge again once they are gathered (dragging works with the top).
-     */
+    /** Compact mode, spread upward: the conversations' own window, just above the bell's. */
+    private var fan: LinearLayout? = null
 
-    /** Window top on the screen minus its y, learned while held by the top: where the radio counts y from. */
-    private var topOrigin: Int? = null
-    /** Correction to the guessed bottom of the screen, learned the first time the window is held by its bottom. */
-    private var bottomFix = 0
-
-    private fun screenTop(v: View): Int = IntArray(2).also { v.getLocationOnScreen(it) }[1]
-
-    /** Holds the window by its bottom edge without moving it, then [then]. */
-    private fun anchorBottom(then: () -> Unit) {
-        val root = bubbles
-        val p = bubblesParams
-        if (root == null || p == null || !root.isLaidOut || p.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM) { then(); return }
-        val top = screenTop(root)
-        topOrigin = top - p.y
-        val frame = android.graphics.Rect()
-        root.getWindowVisibleDisplayFrame(frame)
-        p.gravity = Gravity.BOTTOM or (p.gravity and Gravity.HORIZONTAL_GRAVITY_MASK)
-        p.y = frame.bottom + bottomFix - (top + root.height)
-        runCatching { wm.updateViewLayout(root, p) }
-        main.postDelayed({
-            // If the guess of the screen's bottom was off, the window moved: put it back and remember by how much.
-            val moved = screenTop(root) - top
-            if (moved != 0 && root.isAttachedToWindow) {
-                bottomFix += moved
-                p.y += moved
-                runCatching { wm.updateViewLayout(root, p) }
-            }
-            then()
-        }, 60)
+    private fun showFan(notices: List<Notice>, arrived: Notice?) {
+        val p = bubblesParams ?: return
+        val left = Settings.bubblesLeft(context)
+        val pad = look.px(38)
+        val box = fan ?: LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            // Room for the shadows, as in the bell's window, but less below: this window must end above the bell, or
+            // its empty edge (on top of the bell's window) would take the touches meant for the bell.
+            setPadding(pad, pad, pad, look.px(20))
+        }
+        box.removeAllViews()
+        box.gravity = if (left) Gravity.START else Gravity.END
+        addConversations(box, notices, arrived, upward = true)
+        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
+        val bellTop = p.y + pad
+        val y = bellTop - look.px(22) - (box.measuredHeight - box.paddingBottom)
+        val attached = box.isAttachedToWindow
+        val params = (if (attached) box.layoutParams as? WindowManager.LayoutParams else null)
+            ?: overlayParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
+        params.x = p.x
+        params.y = y.coerceAtLeast(0)
+        runCatching { if (attached) wm.updateViewLayout(box, params) else wm.addView(box, params) }
+        fan = box
     }
 
-    /** Back to holding the window by its top edge, without moving it, once it is laid out as it is now. */
-    private fun anchorTop(root: LinearLayout) {
-        val p = bubblesParams ?: return
-        if (p.gravity and Gravity.VERTICAL_GRAVITY_MASK != Gravity.BOTTOM) return
-        root.post {
-            val origin = topOrigin ?: return@post
-            if (!root.isAttachedToWindow || p.gravity and Gravity.VERTICAL_GRAVITY_MASK != Gravity.BOTTOM) return@post
-            p.gravity = Gravity.TOP or (p.gravity and Gravity.HORIZONTAL_GRAVITY_MASK)
-            p.y = (screenTop(root) - origin).coerceAtLeast(0)
-            runCatching { wm.updateViewLayout(root, p) }
+    private fun dropFan() {
+        fan?.let { f -> runCatching { wm.removeView(f) } }
+        fan = null
+    }
+
+    /**
+     * The bubbles out of the bell, the nearest to it first, each with how far it is from the bell (to fly from or to
+     * it). Upward they are in [fan], whose bottom edge touches the bell's side.
+     */
+    private fun outOfBell(): List<Pair<View, Float>> {
+        fan?.let { f ->
+            val h = if (f.height > 0) f.height else f.measuredHeight
+            return (f.childCount - 1 downTo 0).map { f.getChildAt(it) }.map { v -> v to (h - v.top).toFloat() }
         }
+        val root = bubbles ?: return emptyList()
+        val bell = bellIn(root) ?: return emptyList()
+        return (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== bell }
+            .sortedBy { abs(it.top - bell.top) }.map { v -> v to (bell.top - v.top).toFloat() }
     }
 
     private fun createBubbles(): LinearLayout {
@@ -390,21 +391,18 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private fun gather() {
         if (gathering) return
         spread = false
-        val root = bubbles
-        val bell = root?.let { bellIn(it) }
-        if (root == null || bell == null || root.childCount < 2) { refreshBubbles(null); return }
+        val all = outOfBell()
+        if (all.isEmpty()) { refreshBubbles(null); return }
         gathering = true
-        val others = (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== bell }
-            .sortedByDescending { abs(it.top - bell.top) }
-        others.forEachIndexed { i, v ->
+        all.reversed().forEachIndexed { i, (v, toBell) ->
             v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
             v.animate()
-                .translationY((bell.top - v.top).toFloat())
+                .translationY(toBell)
                 .scaleX(0.3f).scaleY(0.3f).alpha(0f)
                 .setStartDelay(i * 60L)
                 .setDuration(320)
                 .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
-                .withEndAction { if (i == others.size - 1) { gathering = false; refreshBubbles(null); popBell() } }
+                .withEndAction { if (i == all.size - 1) { gathering = false; refreshBubbles(null); popBell() } }
                 .start()
         }
     }
@@ -422,23 +420,18 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     private fun spreadOut() {
-        if (Settings.spreadUp(context)) anchorBottom { spreadNow() } else spreadNow()
-    }
-
-    private fun spreadNow() {
         spread = true
         refreshBubbles(null)
         popBell()
         // They come out one after the other from the bell, the nearest first, growing as they go to their places
         // (down, or up when chosen so).
-        val root = bubbles ?: return
-        val bell = bellIn(root) ?: return
-        val others = (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== bell }
-        others.forEach { it.alpha = 0f }
-        root.post {
-            others.sortedBy { abs(it.top - bell.top) }.forEachIndexed { i, v ->
+        val holder: ViewGroup = fan ?: bubbles ?: return
+        val bell = bubbles?.let { bellIn(it) }
+        for (i in 0 until holder.childCount) holder.getChildAt(i).let { if (it !== bell) it.alpha = 0f }
+        holder.post {
+            outOfBell().forEachIndexed { i, (v, fromBell) ->
                 v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
-                v.translationY = (bell.top - v.top).toFloat()
+                v.translationY = fromBell
                 v.scaleX = 0.3f; v.scaleY = 0.3f
                 v.animate().translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
                     .setStartDelay(i * 70L).setDuration(460)
@@ -643,9 +636,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        // Spread upward the window is held by its bottom: the bubbles don't move then.
-                        if (spread && Settings.spreadUp(context)) gesture = 3
-                        wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
+                        // Moving the bell with the conversations out above it: they go back in at once, the bell
+                        // moves alone (they are in another window, which wouldn't follow).
+                        if (spread && fan != null && view.tag == COMPACT) { spread = false; dropFan() }
+                        wave = startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top }
                     }
                     if (gesture == 1) {
                         val dm = context.resources.displayMetrics
