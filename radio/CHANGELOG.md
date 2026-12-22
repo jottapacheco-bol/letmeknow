@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.8
+
+- Modo compacto, «Hacia arriba»: mientras las conversaciones están afuera, la ventana de las burbujas se sujeta por abajo y crece solo hacia arriba, para que la campana no salte. Mientras están afuera no se pueden arrastrar; al recogerlas, sí.
+
 ## 1.1.7
 
 - Ajustes del radio: al cambiar una opción, la pantalla se queda donde estaba en vez de volver hasta arriba.

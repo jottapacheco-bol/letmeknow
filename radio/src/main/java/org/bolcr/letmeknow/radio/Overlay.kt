@@ -157,8 +157,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val root = bubbles ?: createBubbles()
         // Compact mode: the bell already on screen opens in place for a new message, instead of coming in again.
         val bellShown = root.visibility == View.VISIBLE && bellIn(root) != null
-        // Where the compact bell is now on the screen (the window's top when there is none yet).
-        val bellY = (bubblesParams?.y ?: 0) + (bellIn(root)?.takeIf { root.isLaidOut }?.let { it.top - root.paddingTop } ?: 0)
         root.visibility = View.VISIBLE
         root.removeAllViews()
         rowOf.clear()
@@ -186,7 +184,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (spread && up) addConversations(root, notices, arrived, upward = true)
             root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (root.childCount > 0) topMargin = look.px(22) })
             if (spread && !up) addConversations(root, notices, arrived, upward = false)
-            keepBellAt(root, bellY)
+            if (!(spread && Settings.spreadUp(context))) anchorTop(root)
             if (!spread && newest.key == arrived?.key) {
                 if (bellShown) {
                     // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
@@ -196,6 +194,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             }
             return
         }
+        anchorTop(root)
         addConversations(root, notices, arrived, upward = false)
     }
 
@@ -232,23 +231,54 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** The compact bell, wherever it is among the bubbles, or null. */
     private fun bellIn(root: ViewGroup): View? = (0 until root.childCount).map { root.getChildAt(it) }.firstOrNull { it.tag == COMPACT }
 
-    /**
-     * Moves the bubbles' window so the compact bell stays at [bellY] on the screen, with the conversations above it or
-     * not. Done before the first drawing, from the measured sizes, so nothing jumps.
+    /*
+     * Spreading upward, the bubbles' window is held by its bottom edge instead of its top: then it only grows upward
+     * and the bell, at its bottom, stays put. Moving and resizing the window at once made the radio draw the bell in
+     * the wrong place for a moment. Its top edge again once they are gathered (dragging works with the top).
      */
-    private fun keepBellAt(root: LinearLayout, bellY: Int) {
+
+    /** Window top on the screen minus its y, learned while held by the top: where the radio counts y from. */
+    private var topOrigin: Int? = null
+    /** Correction to the guessed bottom of the screen, learned the first time the window is held by its bottom. */
+    private var bottomFix = 0
+
+    private fun screenTop(v: View): Int = IntArray(2).also { v.getLocationOnScreen(it) }[1]
+
+    /** Holds the window by its bottom edge without moving it, then [then]. */
+    private fun anchorBottom(then: () -> Unit) {
+        val root = bubbles
+        val p = bubblesParams
+        if (root == null || p == null || !root.isLaidOut || p.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM) { then(); return }
+        val top = screenTop(root)
+        topOrigin = top - p.y
+        val frame = android.graphics.Rect()
+        root.getWindowVisibleDisplayFrame(frame)
+        p.gravity = Gravity.BOTTOM or (p.gravity and Gravity.HORIZONTAL_GRAVITY_MASK)
+        p.y = frame.bottom + bottomFix - (top + root.height)
+        runCatching { wm.updateViewLayout(root, p) }
+        main.postDelayed({
+            // If the guess of the screen's bottom was off, the window moved: put it back and remember by how much.
+            val moved = screenTop(root) - top
+            if (moved != 0 && root.isAttachedToWindow) {
+                bottomFix += moved
+                p.y += moved
+                runCatching { wm.updateViewLayout(root, p) }
+            }
+            then()
+        }, 60)
+    }
+
+    /** Back to holding the window by its top edge, without moving it, once it is laid out as it is now. */
+    private fun anchorTop(root: LinearLayout) {
         val p = bubblesParams ?: return
-        val bell = bellIn(root) ?: return
-        root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        var above = 0
-        for (i in 0 until root.childCount) {
-            val c = root.getChildAt(i)
-            above += (c.layoutParams as LinearLayout.LayoutParams).topMargin
-            if (c === bell) break
-            above += c.measuredHeight
+        if (p.gravity and Gravity.VERTICAL_GRAVITY_MASK != Gravity.BOTTOM) return
+        root.post {
+            val origin = topOrigin ?: return@post
+            if (!root.isAttachedToWindow || p.gravity and Gravity.VERTICAL_GRAVITY_MASK != Gravity.BOTTOM) return@post
+            p.gravity = Gravity.TOP or (p.gravity and Gravity.HORIZONTAL_GRAVITY_MASK)
+            p.y = (screenTop(root) - origin).coerceAtLeast(0)
+            runCatching { wm.updateViewLayout(root, p) }
         }
-        val y = (bellY - above).coerceAtLeast(0)
-        if (p.y != y) { p.y = y; runCatching { wm.updateViewLayout(root, p) } }
     }
 
     private fun createBubbles(): LinearLayout {
@@ -392,6 +422,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     private fun spreadOut() {
+        if (Settings.spreadUp(context)) anchorBottom { spreadNow() } else spreadNow()
+    }
+
+    private fun spreadNow() {
         spread = true
         refreshBubbles(null)
         popBell()
@@ -609,7 +643,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        wave = startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top }
+                        // Spread upward the window is held by its bottom: the bubbles don't move then.
+                        if (spread && Settings.spreadUp(context)) gesture = 3
+                        wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
                     }
                     if (gesture == 1) {
                         val dm = context.resources.displayMetrics
