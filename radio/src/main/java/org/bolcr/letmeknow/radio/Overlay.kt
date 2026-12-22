@@ -212,7 +212,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         if (notices.size > 4) {
             val more = text("+${notices.size - 4}", 20f, look.soft, bold = true).apply {
-                background = look.round(look.glass, 24, stroke = true)
+                background = look.ringed(look.glass, 24)
                 setPadding(look.px(18), look.px(8), look.px(18), look.px(8))
             }
             drag(more) { openAll() }
@@ -279,7 +279,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             gravity = Gravity.CENTER_VERTICAL
             // A deep, dark shadow drawn by hand (Android's own is barely visible on the radio): the bubble floats
             // apart from everything behind it. It spills over the bubbles' padding, which doesn't clip it.
-            background = FloatShadow(look.round(look.glass, 42, stroke = true),
+            background = FloatShadow(look.ringed(look.glass, 42),
                 android.graphics.Color.argb(if (look.dark) 245 else 170, 0, 0, 0), look.px(22).toFloat(), look.px(12).toFloat())
             setPadding(look.px(10), 0, look.px(12), 0)
             contentDescription = "${n.title}, ${n.app}"
@@ -344,8 +344,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** LetMeKnow's round bell, over the photo of compact mode's bubble while it is folded. */
     private fun bell(): View = View(context).apply {
         tag = BELL
-        background = BellBall(context.getDrawable(R.drawable.ic_launcher_foreground)!!.mutate(), look.px(2.5f).toFloat(),
-            if (look.dark) android.graphics.Color.argb(235, 206, 212, 222) else android.graphics.Color.argb(235, 120, 128, 140))
+        background = BellBall(context.getDrawable(R.drawable.ic_launcher_foreground)!!.mutate(), look.ringWidth.toFloat(), look.ring)
     }
 
     /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again or a window opens. */

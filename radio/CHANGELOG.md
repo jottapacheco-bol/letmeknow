@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.5
+
+- El borde de la campana es un gris más oscuro y más delgado, y todas las burbujas (y el «+N») llevan ahora el mismo borde.
+
 ## 1.1.4
 
 - Modo compacto: nuevo ajuste en la tarjeta «Burbujas» para que, al sostener la campana, las conversaciones salgan hacia abajo o hacia arriba. La campana se queda en su lugar; hacia arriba, la conversación más nueva queda pegada a ella.
