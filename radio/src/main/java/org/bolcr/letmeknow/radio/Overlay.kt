@@ -662,9 +662,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        // With the conversations out above it the bell doesn't move: they are in another window, which
-                        // wouldn't follow (and the touch may be coming through that window). A touch gathers them first.
-                        if (spread && fan != null && view.tag == COMPACT) gesture = 3
+                        // With the conversations out above it, their window hides while the bell moves (it stays,
+                        // only unseen: the touch may be coming through it) and comes back over the bell's new place.
+                        if (spread && view.tag == COMPACT) fan?.let { it.animate().cancel(); it.alpha = 0f }
                         wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
                     }
                     if (gesture == 1) {
@@ -901,7 +901,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             flying = false
             // The real ones show at the new place first, then the pictures go: nothing blinks.
             main.post { stage.remove() }
-            if (refreshLater) { refreshLater = false; main.post { refreshBubbles(null) } }
+            // Compact mode, spread upward: the conversations come back above the bell where it landed, too.
+            if (refreshLater || fan != null) {
+                refreshLater = false
+                main.post { refreshBubbles(null); fan?.animate()?.alpha(1f)?.setDuration(220)?.start() }
+            }
         }
     }
 

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.15
+
+- Modo compacto, «Hacia arriba»: con las conversaciones afuera, la campana ya se puede arrastrar. Mientras se mueve, las conversaciones se esconden y vuelven a aparecer encima de la campana donde la suelte.
+
 ## 1.1.14
 
 - Al salir y al recogerse, cada burbuja ya no se ve cortada en una caja por un instante: su sombra se desvanece junto con ella.
