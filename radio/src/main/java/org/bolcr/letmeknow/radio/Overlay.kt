@@ -772,6 +772,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         private val stage = Stage()
         /** Between one bubble and the next, as chosen in Ajustes. */
         private val stagger = Settings.stagger(context)
+        /**
+         * How often the touched one's place is kept: at most half the delay between bubbles. Kept less often than
+         * that, a short delay asked for a place not kept yet, so the others stood still and then jumped.
+         */
+        private val sample = (stagger / 2).coerceIn(16L, SAMPLE_MS)
         /** Compact, spread upward: the conversations above the bell (in their own window) move with it. */
         private val above = fan
         private val rows = (above?.let { f -> (0 until f.childCount).map { f.getChildAt(it) } } ?: emptyList()) +
@@ -811,7 +816,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
         private fun keep(x: Int, y: Int, force: Boolean = false) {
             val t = now()
-            if (!force && t - trail.last().first < SAMPLE_MS) return
+            if (!force && t - trail.last().first < sample) return
             trail += Triple(t, x, y)
             if (trail.size > 120) trail.subList(0, 60).clear()
         }

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.18
+
+- Al arrastrar las burbujas con 0,03 o 0,06 s, ahora siguen fluidas, sin saltitos.
+
 ## 1.1.17
 
 - Modo compacto, hacia arriba: al arrastrar la campana, las conversaciones la siguen en vez de esconderse.
