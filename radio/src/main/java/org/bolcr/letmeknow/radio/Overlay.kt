@@ -317,7 +317,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** How tall Android's bar at the top of the screen is, while it shows; no bubble goes under it. */
-    private fun topBar(): Int = (bubbles?.rootWindowInsets?.systemWindowInsetTop ?: 0).coerceAtLeast(0)
+    private fun topBar(): Int {
+        val b = bubbles ?: return 0
+        // The radio's own bar (back, home, the clock) is at the top too, and the insets don't always count it: the
+        // part of the screen left free for apps says where it ends.
+        val free = android.graphics.Rect().also { b.getWindowVisibleDisplayFrame(it) }
+        val inset = b.rootWindowInsets?.systemWindowInsetTop ?: 0
+        return maxOf(inset, free.top).coerceIn(0, context.resources.displayMetrics.heightPixels / 3)
+    }
 
     private fun dropFan() {
         fan?.let { f -> runCatching { wm.removeView(f) } }

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.23
+
+- La barra de arriba del radio (atrás, inicio, la hora) ahora se mide completa: la burbuja de más arriba ya no queda un poco cortada.
+
 ## 1.1.22
 
 - Las burbujas ya no quedan debajo de la barra de arriba de Android cuando está visible: ni al arrastrar, ni al soltar, ni las conversaciones que salen hacia arriba.
