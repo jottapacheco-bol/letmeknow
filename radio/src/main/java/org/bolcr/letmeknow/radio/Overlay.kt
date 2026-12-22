@@ -184,7 +184,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             // Downward they come out in the bell's own window, which only grows down. Upward they come out in a
             // window of their own ([fan]) above it: growing the bell's window upward meant moving it too, and the
             // radio drew the bell in the wrong place for a moment.
-            // With no room above the bell for all of them, they come out downward this time: never over the bell.
             if (spread && !(Settings.spreadUp(context) && showFan(notices, arrived))) {
                 dropFan()
                 addConversations(root, notices, arrived, upward = false)
@@ -237,7 +236,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** Compact mode, spread upward: the conversations' own window, just above the bell's. */
     private var fan: LinearLayout? = null
 
-    /** False, showing nothing, when they don't all fit above the bell. */
+    /** False, showing nothing, when the bell's window isn't there. */
     private fun showFan(notices: List<Notice>, arrived: Notice?): Boolean {
         val p = bubblesParams ?: return false
         val left = Settings.bubblesLeft(context)
@@ -275,9 +274,14 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         addConversations(box, notices, arrived, upward = true)
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
-        val bellTop = p.y + pad
-        val y = bellTop - look.px(22) - (box.measuredHeight - box.paddingBottom)
-        if (y < 0) { box.removeAllViews(); return false }
+        var y = p.y + pad - look.px(22) - (box.measuredHeight - box.paddingBottom)
+        // No room for all of them above the bell: the bell comes down just enough, as when it is let go there.
+        if (y < 0) {
+            p.y -= y
+            y = 0
+            Settings.setBubblesY(context, p.y)
+            bubbles?.let { b -> runCatching { wm.updateViewLayout(b, p) } }
+        }
         val attached = box.isAttachedToWindow
         val params = (if (attached) box.layoutParams as? WindowManager.LayoutParams else null)
             ?: overlayParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -869,8 +873,12 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val insetX = if (wasLeft) rootAt[0] - params.x else 0
             val right = if (wasLeft) width else rootAt[0] + root.width + params.x
             val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
+            // Spread upward, the conversations above the bell must fit under the top of the screen too.
+            val highest = above?.let { f ->
+                insetY + (look.px(22) + f.height - f.paddingBottom - root.paddingTop).coerceAtLeast(0)
+            }?.coerceAtMost(lowest) ?: insetY
             val a = rows[anchor]
-            val winTop = (lead.top + below[anchor] - a.top).coerceIn(insetY, lowest)
+            val winTop = (lead.top + below[anchor] - a.top).coerceIn(highest, lowest)
             val room = (width - root.width).coerceAtLeast(0)
             val x = (if (left) lead.left - pad - insetX else right - pad - (lead.left + v.width)).coerceIn(0, room)
             val leadX = if (left) insetX + x + pad else right - x - pad - v.width

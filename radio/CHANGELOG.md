@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.19
+
+- Modo compacto, hacia arriba: si arriba de la campana no caben todas las conversaciones, ya no salen hacia abajo. La campana baja lo justo para que quepan, igual que hacia abajo se acomodan al soltarlas.
+
 ## 1.1.18
 
 - Al arrastrar las burbujas con 0,03 o 0,06 s, ahora siguen fluidas, sin saltitos.
