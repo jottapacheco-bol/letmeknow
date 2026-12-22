@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.14
+
+- Al salir y al recogerse, cada burbuja ya no se ve cortada en una caja por un instante: su sombra se desvanece junto con ella.
+
 ## 1.1.13
 
 - Modo compacto, «Hacia arriba»: al recogerse (y al salir), las conversaciones ya no se ven cortadas por un instante; se encogen hasta la orilla de su ventana, justo encima de la campana.

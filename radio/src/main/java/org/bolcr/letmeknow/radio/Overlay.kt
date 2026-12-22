@@ -330,7 +330,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         // number, how many conversations wait, always on the photo.
         val compact = conversations > 0
         val count = if (compact) conversations else Inbox.count(n.key)
-        val row = LinearLayout(context).apply {
+        val row = object : LinearLayout(context) {
+            // Fading (coming out, gathering) must not draw the bubble in a layer of its own size: that cut its
+            // shadow, which spills outside, into a box for a moment.
+            override fun hasOverlappingRendering() = false
+        }.apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             // A deep, dark shadow drawn by hand (Android's own is barely visible on the radio): the bubble floats
