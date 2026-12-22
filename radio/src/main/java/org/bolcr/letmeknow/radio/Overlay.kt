@@ -656,10 +656,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        // Moving the bell with the conversations out above it: they go back in at once, the bell
-                        // moves alone (they are in another window, which wouldn't follow).
-                        if (spread && fan != null && view.tag == COMPACT) { spread = false; dropFan() }
-                        wave = startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top }
+                        // With the conversations out above it the bell doesn't move: they are in another window, which
+                        // wouldn't follow (and the touch may be coming through that window). A touch gathers them first.
+                        if (spread && fan != null && view.tag == COMPACT) gesture = 3
+                        wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
                     }
                     if (gesture == 1) {
                         val dm = context.resources.displayMetrics
