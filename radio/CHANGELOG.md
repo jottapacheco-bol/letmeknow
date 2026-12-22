@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.16
+
+- Ajustes, «Al arrastrar las burbujas»: ahora se escoge entre Juntas, 0,03 s, 0,06 s y 0,1 s. Si estaba en 0,2 o 0,3 s, queda en 0,1 s.
+
 ## 1.1.15
 
 - Modo compacto, «Hacia arriba»: con las conversaciones afuera, la campana ya se puede arrastrar. Mientras se mueve, las conversaciones se esconden y vuelven a aparecer encima de la campana donde la suelte.

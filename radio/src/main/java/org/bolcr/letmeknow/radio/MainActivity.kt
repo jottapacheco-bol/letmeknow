@@ -306,7 +306,7 @@ class MainActivity : Activity() {
 
         // When dragging the bubbles, how far behind each one follows the one next to it.
         val steps = row()
-        listOf(0L to "Juntas", 100L to "0,1 s", 200L to "0,2 s", 300L to "0,3 s").forEachIndexed { i, (ms, label) ->
+        listOf(0L to "Juntas", 30L to "0,03 s", 60L to "0,06 s", 100L to "0,1 s").forEachIndexed { i, (ms, label) ->
             val on = Settings.stagger(this) == ms
             steps.addView(pill(label, if (on) Look.ORANGE else look.chip, if (on) Look.ON_ORANGE else look.ink) {
                 Settings.setStagger(this, ms)

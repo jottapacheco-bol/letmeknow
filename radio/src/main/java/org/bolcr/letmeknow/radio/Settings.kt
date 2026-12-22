@@ -30,7 +30,8 @@ object Settings {
     fun setArrival(c: Context, v: String) = prefs(c).edit().putString("arrival", v).apply()
 
     /** When dragging, how long each bubble waits after the one next to it (0 = all together). Chosen in Ajustes. */
-    fun stagger(c: Context): Long = prefs(c).getLong("stagger", 100L)
+    // 0,2 and 0,3 s were too slow and are no longer offered: those become 0,1 s.
+    fun stagger(c: Context): Long = prefs(c).getLong("stagger", 100L).coerceAtMost(100L)
     fun setStagger(c: Context, ms: Long) = prefs(c).edit().putLong("stagger", ms).apply()
 
     /** The tone when a notification arrives. */
