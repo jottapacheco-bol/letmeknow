@@ -290,7 +290,28 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         params.y = y
         runCatching { if (attached) wm.updateViewLayout(box, params) else wm.addView(box, params) }
         fan = box
+        box.post { alignFan() }
         return true
+    }
+
+    /**
+     * Where the bell really is may not be where its window was asked to go: near the bottom edge the radio pushes the
+     * window up. Once both are on screen, the conversations are put the usual gap above where the bell really is.
+     */
+    private fun alignFan() {
+        val f = fan ?: return
+        val root = bubbles ?: return
+        val bell = bellIn(root) ?: return
+        if (!f.isAttachedToWindow || !root.isAttachedToWindow || f.childCount == 0) return
+        val params = f.layoutParams as? WindowManager.LayoutParams ?: return
+        val rootAt = IntArray(2).also { root.getLocationOnScreen(it) }
+        val fanAt = IntArray(2).also { f.getLocationOnScreen(it) }
+        val bellTop = rootAt[1] + bell.top
+        val lastBottom = fanAt[1] + f.getChildAt(f.childCount - 1).bottom
+        val off = bellTop - look.px(22) - lastBottom
+        if (off == 0 || params.y + off < 0) return
+        params.y += off
+        runCatching { wm.updateViewLayout(f, params) }
     }
 
     private fun dropFan() {

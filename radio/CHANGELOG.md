@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.21
+
+- Modo compacto, hacia arriba: abajo en el borde, la conversación más cercana ya no tapa la campana. Las conversaciones se colocan donde la campana quedó de verdad.
+
 ## 1.1.20
 
 - Al arrastrar, ninguna burbuja se sale de la pantalla, ni por arriba ni por abajo: todas se detienen en el borde juntas.
