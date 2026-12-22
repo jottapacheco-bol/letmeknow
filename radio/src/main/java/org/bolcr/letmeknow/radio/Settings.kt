@@ -82,6 +82,18 @@ object Settings {
     fun bubblesLeft(c: Context): Boolean = prefs(c).getBoolean("bubblesLeft", false)
     fun setBubblesLeft(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bubblesLeft", v).apply()
 
+    /** Compact mode: one bubble for everyone (the newest), with how many conversations wait, instead of one each. */
+    fun compact(c: Context): Boolean = prefs(c).getBoolean("compact", false)
+    fun setCompact(c: Context, v: Boolean) {
+        prefs(c).edit().putBoolean("compact", v).apply()
+        // The bubbles are drawn again at once, one or several.
+        changed()
+    }
+
+    /** Compact mode: the conversations come out above the bell instead of below it. */
+    fun spreadUp(c: Context): Boolean = prefs(c).getBoolean("spreadUp", false)
+    fun setSpreadUp(c: Context, v: Boolean) = prefs(c).edit().putBoolean("spreadUp", v).apply()
+
     /** Where the message window was left (moved with the finger), its top-left corner. -1: as drawn. */
     fun panelX(c: Context): Int = prefs(c).getInt("panelX", -1)
     fun panelY(c: Context): Int = prefs(c).getInt("panelY", -1)

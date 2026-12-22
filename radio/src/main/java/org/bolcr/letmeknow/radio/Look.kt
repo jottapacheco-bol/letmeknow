@@ -31,6 +31,13 @@ class Look(context: Context) {
     val strongInk = if (dark) Color.rgb(14, 16, 20) else Color.WHITE
     val solidBack = if (dark) Color.rgb(26, 30, 37) else Color.WHITE
 
+    /** The bubbles' edge (the bell's too): a soft gray line that stands apart from the glass and from what is behind. */
+    val ring = if (dark) Color.rgb(98, 105, 116) else Color.rgb(128, 136, 148)
+    val ringWidth get() = px(2).coerceAtLeast(2)
+
+    /** A bubble's glass with its [ring] edge. */
+    fun ringed(color: Int, radiusDp: Number) = round(color, radiusDp).apply { setStroke(ringWidth, ring) }
+
     fun round(color: Int, radiusDp: Number, stroke: Boolean = false) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = px(radiusDp).toFloat()

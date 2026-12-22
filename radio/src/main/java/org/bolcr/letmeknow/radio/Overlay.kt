@@ -98,6 +98,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         closePanel(animated = false)
         bubbles?.let { runCatching { wm.removeView(it) } }
         bubbles = null
+        dropFan()
         ready?.second?.let { runCatching { it.release() } }
         ready = null
         speaker.shutdown()
@@ -114,6 +115,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val SAMPLE_MS = 80L
         /** How long ☰ says who just wrote, with a window open on another conversation. */
         const val FLASH_MS = 5_000L
+        /** Tag of the one bubble of compact mode. */
+        const val COMPACT = "compact"
+        /** Tag of LetMeKnow's bell in compact mode's bubble. */
+        const val BELL = "bell"
     }
 
     private fun changed(arrived: Notice?) {
@@ -148,32 +153,155 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val notices = if (Settings.muted()) emptyList() else Inbox.all.filter { !Settings.muted(it) }
         if (notices.isEmpty() || panel != null) {
             bubbles?.visibility = View.GONE
+            dropFan()
             return
         }
         val root = bubbles ?: createBubbles()
+        // Compact mode: the bell already on screen opens in place for a new message, instead of coming in again.
+        val bellShown = root.visibility == View.VISIBLE && bellIn(root) != null
         root.visibility = View.VISIBLE
         root.removeAllViews()
         rowOf.clear()
+        val compact = Settings.compact(context)
         root.gravity = if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END
-        var first = true
-        // The one that just arrived comes in whole, with its name, and folds in 5 seconds.
-        if (arrived != null) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
+        if (!compact) spread = false
+        if (!spread) dropFan()
+        // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
+        // compact bubble, they all show their names already).
+        if (arrived != null && !spread) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
+        // Compact: LetMeKnow's own bubble, counting conversations. Folded it is the bell; a new message opens it with
+        // who wrote for 5 seconds. Held, every conversation comes out under it, or above it ([Settings.spreadUp]),
+        // until it is touched again ([spread]). The bell itself stays where it is on the screen.
+        if (compact) {
+            val newest = notices.first()
+            val bell = bubble(newest, notices.size)
+            if (spread) fold(bell as ViewGroup, animated = false)
+            else {
+                rowOf[newest.key] = bell
+                if (newest.key == arrived?.key) foldLater(newest.key, bell)
+            }
+            root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
+            // Downward they come out in the bell's own window, which only grows down. Upward they come out in a
+            // window of their own ([fan]) above it: growing the bell's window upward meant moving it too, and the
+            // radio drew the bell in the wrong place for a moment.
+            if (spread) { if (Settings.spreadUp(context)) showFan(notices, arrived) else addConversations(root, notices, arrived, upward = false) }
+            if (!spread && newest.key == arrived?.key) {
+                if (bellShown) {
+                    // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
+                    fold(bell as ViewGroup, animated = false)
+                    bell.post { if (bell.isAttachedToWindow) { unfold(newest.key, bell); popBell() } }
+                } else enter(bell)
+            }
+            return
+        }
+        addConversations(root, notices, arrived, upward = false)
+    }
+
+    /**
+     * Every conversation's bubble (four at most, then «+N»), top to bottom, or bottom to top when [upward]: then the
+     * newest is the nearest to the compact bell, which comes after them.
+     */
+    private fun addConversations(root: LinearLayout, notices: List<Notice>, arrived: Notice?, upward: Boolean) {
+        val views = ArrayList<Pair<View, LinearLayout.LayoutParams>>()
         notices.take(4).forEach { n ->
             val b = bubble(n)
+            // Out of the compact bubble: with their names, to choose one.
+            if (spread) shape(b as ViewGroup, folded = false, animated = false)
             rowOf[n.key] = b
-            if (n.key == arrived?.key) foldLater(n.key, b)
-            root.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { if (!first) topMargin = look.px(22) })
-            first = false
-            if (n.key == arrived?.key) enter(b)
+            if (n.key == arrived?.key && !spread) foldLater(n.key, b)
+            views += b to LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)).apply { topMargin = look.px(22) }
         }
         if (notices.size > 4) {
             val more = text("+${notices.size - 4}", 20f, look.soft, bold = true).apply {
-                background = look.round(look.glass, 24, stroke = true)
+                background = look.ringed(look.glass, 24)
                 setPadding(look.px(18), look.px(8), look.px(18), look.px(8))
             }
-            root.addView(more, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) })
             drag(more) { openAll() }
+            views += more to LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) }
         }
+        if (upward) views.reverse()
+        views.forEach { (v, lp) ->
+            if (root.childCount == 0) lp.topMargin = 0
+            root.addView(v, lp)
+        }
+        notices.take(4).forEach { n -> if (n.key == arrived?.key) rowOf[n.key]?.let { enter(it) } }
+    }
+
+    /** The compact bell, wherever it is among the bubbles, or null. */
+    private fun bellIn(root: ViewGroup): View? = (0 until root.childCount).map { root.getChildAt(it) }.firstOrNull { it.tag == COMPACT }
+
+    /** Compact mode, spread upward: the conversations' own window, just above the bell's. */
+    private var fan: LinearLayout? = null
+
+    private fun showFan(notices: List<Notice>, arrived: Notice?) {
+        val p = bubblesParams ?: return
+        val left = Settings.bubblesLeft(context)
+        val pad = look.px(38)
+        val box = fan ?: object : LinearLayout(context) {
+            /** This gesture began off the bubbles here: it belongs to whatever is under it in the bell's window. */
+            private var through = false
+
+            // Its empty bottom edge (room for the last shadow) lies over the top of the bell: touches there go on to
+            // the bell's window, as if this one weren't there.
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val x = e.x.toInt(); val y = e.y.toInt()
+                    val r = android.graphics.Rect()
+                    through = (0 until childCount).none { getChildAt(it).let { c -> c.getHitRect(r); r.contains(x, y) } }
+                }
+                if (!through) return super.dispatchTouchEvent(e)
+                val under = bubbles ?: return false
+                val at = IntArray(2).also { under.getLocationOnScreen(it) }
+                val copy = MotionEvent.obtain(e)
+                copy.setLocation(e.rawX - at[0], e.rawY - at[1])
+                val done = under.dispatchTouchEvent(copy)
+                copy.recycle()
+                return done
+            }
+        }.apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            // Room for the shadows, as in the bell's window.
+            setPadding(pad, pad, pad, pad)
+        }
+        box.removeAllViews()
+        box.gravity = if (left) Gravity.START else Gravity.END
+        addConversations(box, notices, arrived, upward = true)
+        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
+        val bellTop = p.y + pad
+        val y = bellTop - look.px(22) - (box.measuredHeight - box.paddingBottom)
+        val attached = box.isAttachedToWindow
+        val params = (if (attached) box.layoutParams as? WindowManager.LayoutParams else null)
+            ?: overlayParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
+        params.x = p.x
+        params.y = y.coerceAtLeast(0)
+        runCatching { if (attached) wm.updateViewLayout(box, params) else wm.addView(box, params) }
+        fan = box
+    }
+
+    private fun dropFan() {
+        fan?.let { f -> runCatching { wm.removeView(f) } }
+        fan = null
+    }
+
+    /**
+     * The bubbles out of the bell, the nearest to it first, each with how far it is from the bell (to fly from or to
+     * it). Upward they are in [fan], whose bottom edge touches the bell's side.
+     */
+    private fun outOfBell(): List<Pair<View, Float>> {
+        fan?.let { f ->
+            val h = if (f.height > 0) f.height else f.measuredHeight
+            // Not past the window's bottom edge (by then shrunk to a third, centered): beyond it they were cut off.
+            val end = h - look.px(84) * 0.3f / 2 - look.px(4)
+            return (f.childCount - 1 downTo 0).map { f.getChildAt(it) }.map { v -> v to (end - (v.top + v.height / 2f)) }
+        }
+        val root = bubbles ?: return emptyList()
+        val bell = bellIn(root) ?: return emptyList()
+        return (0 until root.childCount).map { root.getChildAt(it) }.filter { it !== bell }
+            .sortedBy { abs(it.top - bell.top) }.map { v -> v to (bell.top - v.top).toFloat() }
     }
 
     private fun createBubbles(): LinearLayout {
@@ -197,13 +325,21 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /** One conversation: the photo with the app's icon, the name, the app and time, and how many messages. */
-    private fun bubble(n: Notice): View {
-        val row = LinearLayout(context).apply {
+    private fun bubble(n: Notice, conversations: Int = 0): View {
+        // Compact mode's own bubble ([conversations] > 0): LetMeKnow's bell when folded, [n] when open, and one
+        // number, how many conversations wait, always on the photo.
+        val compact = conversations > 0
+        val count = if (compact) conversations else Inbox.count(n.key)
+        val row = object : LinearLayout(context) {
+            // Fading (coming out, gathering) must not draw the bubble in a layer of its own size: that cut its
+            // shadow, which spills outside, into a box for a moment.
+            override fun hasOverlappingRendering() = false
+        }.apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             // A deep, dark shadow drawn by hand (Android's own is barely visible on the radio): the bubble floats
             // apart from everything behind it. It spills over the bubbles' padding, which doesn't clip it.
-            background = FloatShadow(look.round(look.glass, 42, stroke = true),
+            background = FloatShadow(look.ringed(look.glass, 42),
                 android.graphics.Color.argb(if (look.dark) 245 else 170, 0, 0, 0), look.px(22).toFloat(), look.px(12).toFloat())
             setPadding(look.px(10), 0, look.px(12), 0)
             contentDescription = "${n.title}, ${n.app}"
@@ -212,6 +348,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             clipToPadding = false
         }
         row.addView(avatar(n, 64), LinearLayout.LayoutParams(look.px(64), look.px(64)))
+        // The bell covers the whole ball (the photo and the row's edge around it), so nothing peeks out around it.
+        if (compact) (row.getChildAt(0) as FrameLayout).addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84), Gravity.CENTER).apply {
+            setMargins(-look.px(10), -look.px(10), -look.px(10), -look.px(10))
+        })
         val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         words.addView(text(n.title.ifBlank { n.app }, 24f, look.ink, bold = true).apply {
             maxWidth = look.px(230)
@@ -223,7 +363,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             marginStart = look.px(14)
             marginEnd = look.px(14)
         })
-        val badge = text(Inbox.count(n.key).toString(), 20f, Look.ON_ORANGE, bold = true).apply {
+        val badge = text(count.toString(), 20f, Look.ON_ORANGE, bold = true).apply {
             gravity = Gravity.CENTER
             background = look.round(Look.ORANGE, 20)
             minWidth = look.px(40)
@@ -231,7 +371,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         row.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(40)))
         // The small number on the ball's photo, for when the bubble is folded.
-        val mini = text(Inbox.count(n.key).toString(), 15f, Look.ON_ORANGE, bold = true).apply {
+        val mini = text(count.toString(), 15f, Look.ON_ORANGE, bold = true).apply {
             gravity = Gravity.CENTER
             background = look.round(Look.ORANGE, 15)
             minWidth = look.px(30)
@@ -245,14 +385,85 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (n.work) marginStart = -look.px(6) else marginEnd = -look.px(6)
             topMargin = -look.px(6)
         })
-        // One message only: no number, it isn't needed.
-        if (Inbox.count(n.key) < 2) { badge.visibility = View.GONE; mini.visibility = View.GONE }
+        // One message only: no number, it isn't needed. Compact: the big number is never shown, only the small one.
+        if (count < 2) { badge.visibility = View.GONE; mini.visibility = View.GONE }
+        if (compact) { badge.visibility = View.GONE; row.tag = COMPACT }
+        if (compact) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f }
         if (unfolded[n.key] == null) fold(row, animated = false)
-        drag(row, onHold = { openMute(n) }) {
+        if (compact) drag(row, onHold = { if (spread) gather() else spreadOut() }) {
+            // The bell: a touch opens the newest conversation, or gathers the ones that came out.
+            if (spread) gather() else openPanel(n.key)
+        } else drag(row, onHold = { openMute(n) }) {
             // Folded: the first touch shows the name again; the next one opens the message.
-            if (unfolded[n.key] == null) { unfold(n.key, row); foldLater(n.key, row) } else openPanel(n.key)
+            // Out of the compact bubble: the touch opens that conversation right away.
+            if (spread || unfolded[n.key] != null) openPanel(n.key) else { unfold(n.key, row); foldLater(n.key, row) }
         }
         return row
+    }
+
+    /** LetMeKnow's round bell, over the photo of compact mode's bubble while it is folded. */
+    private fun bell(): View = View(context).apply {
+        tag = BELL
+        background = BellBall(context.getDrawable(R.drawable.ic_launcher_foreground)!!.mutate(), look.ringWidth.toFloat(), look.ring)
+    }
+
+    /** Compact mode, held: every conversation's bubble is out under the bell, until the bell is touched again or a window opens. */
+    private var spread = false
+
+    /** While the bubbles fly back into the bell: a second touch waits. */
+    private var gathering = false
+
+    /** The bubbles that came out fly into the bell, shrinking and fading, the farthest first, then it is alone. */
+    private fun gather() {
+        if (gathering) return
+        spread = false
+        val all = outOfBell()
+        if (all.isEmpty()) { refreshBubbles(null); return }
+        gathering = true
+        all.reversed().forEachIndexed { i, (v, toBell) ->
+            v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
+            v.animate()
+                .translationY(toBell)
+                .scaleX(0.3f).scaleY(0.3f).alpha(0f)
+                .setStartDelay(i * 60L)
+                .setDuration(320)
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
+                .withEndAction { if (i == all.size - 1) { gathering = false; refreshBubbles(null); popBell() } }
+                .start()
+        }
+    }
+
+    /** The bell swallows them: it bounces a little, its number too. */
+    private fun popBell() {
+        val bell = bubbles?.let { bellIn(it) } ?: return
+        ObjectAnimator.ofPropertyValuesHolder(bell,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f, 1f)).apply {
+            duration = 360
+            interpolator = OvershootInterpolator(2f)
+            start()
+        }
+    }
+
+    private fun spreadOut() {
+        spread = true
+        refreshBubbles(null)
+        popBell()
+        // They come out one after the other from the bell, the nearest first, growing as they go to their places
+        // (down, or up when chosen so).
+        val holder: ViewGroup = fan ?: bubbles ?: return
+        val bell = bubbles?.let { bellIn(it) }
+        for (i in 0 until holder.childCount) holder.getChildAt(i).let { if (it !== bell) it.alpha = 0f }
+        holder.post {
+            outOfBell().forEachIndexed { i, (v, fromBell) ->
+                v.pivotX = if (Settings.bubblesLeft(context)) 0f else v.width.toFloat()
+                v.translationY = fromBell
+                v.scaleX = 0.3f; v.scaleY = 0.3f
+                v.animate().translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
+                    .setStartDelay(i * 70L).setDuration(460)
+                    .setInterpolator(OvershootInterpolator(1.2f)).start()
+            }
+        }
     }
 
     /** The bubble shown now for each conversation. */
@@ -308,8 +519,17 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             badge.layoutParams.width = (badgeW * k).toInt()
             words.alpha = (k * 1.6f - 0.6f).coerceIn(0f, 1f)
             badge.alpha = k
-            mini.alpha = 1 - k
-            mini.scaleX = 0.4f + 0.6f * (1 - k); mini.scaleY = mini.scaleX
+            // Compact: the bell shows only folded, and then the photo and its marks (app, briefcase) are hidden under
+            // it; the small number stays on the photo, open or folded.
+            val face = row.getChildAt(0) as ViewGroup
+            face.findViewWithTag<View>(BELL)?.let { bell ->
+                bell.alpha = 1 - k
+                for (i in 0 until face.childCount) face.getChildAt(i).let { if (it !== bell && it !== mini) it.alpha = k }
+            }
+            if (row.tag == COMPACT) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f } else {
+                mini.alpha = 1 - k
+                mini.scaleX = 0.4f + 0.6f * (1 - k); mini.scaleY = mini.scaleX
+            }
             row.setPadding(ballPad, 0, (ballPad + (endPad - ballPad) * k).toInt(), 0)
             row.requestLayout()
         }
@@ -369,7 +589,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         v.alpha = 0f
         v.animate().translationX(0f).scaleX(1f).scaleY(1f).alpha(1f)
             .setDuration(600).setInterpolator(OvershootInterpolator(1.4f)).start()
-        val badge = (v as? ViewGroup)?.getChildAt(2) ?: return
+        val row = v as? ViewGroup ?: return
+        // Compact mode's bubble shows only the small number, on the photo.
+        val badge = if (row.tag == COMPACT) (row.getChildAt(0) as ViewGroup).let { it.getChildAt(it.childCount - 1) } else row.getChildAt(2) ?: return
         ObjectAnimator.ofPropertyValuesHolder(badge,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.25f, 1f),
             PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.25f, 1f)).apply {
@@ -440,7 +662,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        wave = startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top }
+                        // With the conversations out above it the bell doesn't move: they are in another window, which
+                        // wouldn't follow (and the touch may be coming through that window). A touch gathers them first.
+                        if (spread && fan != null && view.tag == COMPACT) gesture = 3
+                        wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
                     }
                     if (gesture == 1) {
                         val dm = context.resources.displayMetrics
@@ -774,6 +999,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun openPanel(key: String) {
         if (!allowed()) return
+        // Compact mode: leaving the window always comes back to the bell alone.
+        spread = false
         createPanel()
         showRead(key, fade = false)
     }
@@ -781,6 +1008,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** «+6»: the window with every conversation, to choose one. */
     fun openAll() {
         if (!allowed()) return
+        // Compact mode: leaving the window always comes back to the bell alone.
+        spread = false
         createPanel()
         showAll()
     }
@@ -2616,6 +2845,41 @@ class FloatShadow(private val glass: android.graphics.drawable.Drawable, color: 
     override fun getOutline(outline: Outline) = glass.getOutline(outline)
     override fun setAlpha(alpha: Int) { glass.alpha = alpha }
     override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { glass.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * LetMeKnow's bell as a ball: a dark disc with a light, smooth edge, the launcher's drawing big inside it. Drawn by hand
+ * and clipped with a path: the bubbles' window isn't hardware accelerated, so a view's round outline doesn't clip there
+ * (that left the photo's edge showing as a dotted ring).
+ */
+class BellBall(private val art: android.graphics.drawable.Drawable, private val stroke: Float, edge: Int) :
+    android.graphics.drawable.Drawable() {
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF14171C.toInt() }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; color = edge }
+    private val clip = android.graphics.Path()
+
+    override fun draw(canvas: Canvas) {
+        val cx = bounds.exactCenterX()
+        val cy = bounds.exactCenterY()
+        val r = minOf(bounds.width(), bounds.height()) / 2f
+        canvas.drawCircle(cx, cy, r, disc)
+        // The orange circle is about a third of the launcher's drawing: 1.4 times the ball makes it half of the ball,
+        // with the light-blue waves still inside the edge.
+        val half = (r * 1.4f).toInt()
+        clip.reset()
+        clip.addCircle(cx, cy, r - stroke, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        art.setBounds(cx.toInt() - half, cy.toInt() - half, cx.toInt() + half, cy.toInt() + half)
+        art.draw(canvas)
+        canvas.restore()
+        canvas.drawCircle(cx, cy, r - stroke / 2, ring)
+    }
+
+    override fun setAlpha(alpha: Int) { disc.alpha = alpha; ring.alpha = alpha; art.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) = Unit
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

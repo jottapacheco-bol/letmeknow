@@ -1,5 +1,61 @@
 # LetMeKnow del radio
 
+## 1.1.14
+
+- Al salir y al recogerse, cada burbuja ya no se ve cortada en una caja por un instante: su sombra se desvanece junto con ella.
+
+## 1.1.13
+
+- Modo compacto, «Hacia arriba»: al recogerse (y al salir), las conversaciones ya no se ven cortadas por un instante; se encogen hasta la orilla de su ventana, justo encima de la campana.
+
+## 1.1.12
+
+- Ajustes del radio: al cambiar una opción, la pantalla ya no sube y baja por un instante; se queda quieta.
+
+## 1.1.11
+
+- Modo compacto, «Hacia arriba»: la sombra de las conversaciones ya no se corta, y la separación con la campana es la misma de siempre. Si toca la orilla de arriba de la campana, donde está la sombra, responde igual. Con las conversaciones afuera hacia arriba, la campana no se arrastra: tóquela para recogerlas y luego muévala.
+
+## 1.1.9
+
+- Modo compacto, «Hacia arriba»: las conversaciones salen en una ventana aparte, encima de la campana. La ventana de la campana ya no cambia, así que la campana no salta. Se quita el arreglo de la 1.1.8, que no funcionó; ya se pueden arrastrar otra vez (al arrastrar la campana, las conversaciones se recogen).
+
+## 1.1.8
+
+- Modo compacto, «Hacia arriba»: mientras las conversaciones están afuera, la ventana de las burbujas se sujeta por abajo y crece solo hacia arriba, para que la campana no salte. Mientras están afuera no se pueden arrastrar; al recogerlas, sí.
+
+## 1.1.7
+
+- Ajustes del radio: al cambiar una opción, la pantalla se queda donde estaba en vez de volver hasta arriba.
+
+## 1.1.6
+
+- Modo compacto: la campana ya no da un salto cuando salen o se recogen las conversaciones hacia arriba.
+- El borde gris de las burbujas es todavía un poco más oscuro.
+
+## 1.1.5
+
+- El borde de la campana es un gris más oscuro y más delgado, y todas las burbujas (y el «+N») llevan ahora el mismo borde.
+
+## 1.1.4
+
+- Modo compacto: nuevo ajuste en la tarjeta «Burbujas» para que, al sostener la campana, las conversaciones salgan hacia abajo o hacia arriba. La campana se queda en su lugar; hacia arriba, la conversación más nueva queda pegada a ella.
+
+## 1.1.3
+
+- Modo compacto: la campana ahora llena toda la bolita, más grande, con un borde claro y liso. Ya no se asoman por detrás la foto, el maletín del trabajo ni el iconito de la app.
+
+## 1.1.2
+
+- Modo compacto: al sostener la campana, las conversaciones salen abiertas, con su nombre, y un solo toque abre la que escoja. Menos toques mientras maneja.
+
+## 1.1.1
+
+- Modo compacto (Ajustes del radio, tarjeta «Burbujas»): en vez de una burbuja por persona sale una sola, la de LetMeKnow, con la campana y un numerito de cuántas conversaciones hay sin leer.
+- Al llegar un mensaje, esa burbuja se abre 5 segundos con la foto y el nombre de la persona o del grupo, y vuelve a ser la campana.
+- Un toque a la campana abre de una vez la ventana con la última conversación. Al sostenerla salen debajo todas las conversaciones, con sus nombres; un toque a la campana las recoge otra vez. Al salir de una ventana, siempre vuelve a quedar solo la campana.
+- Todo con animación: la campana se abre en su lugar con quien escribió y se vuelve a cerrar; al sostenerla las conversaciones bajan una tras otra desde ella, y al tocarla suben y se meten en ella.
+
 ## 1.1.0
 
 - LetMeKnow ya se oye encima del FM y de la música del Bluetooth del carro sin pararlos: el radio les baja el volumen mientras suena la voz, el tono o un audio, igual que con Google Maps. Al terminar, el radio vuelve a tener a Maps como app de navegación.
