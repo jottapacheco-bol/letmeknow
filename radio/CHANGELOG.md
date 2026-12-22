@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.7
+
+- Ajustes del radio: al cambiar una opción, la pantalla se queda donde estaba en vez de volver hasta arriba.
+
 ## 1.1.6
 
 - Modo compacto: la campana ya no da un salto cuando salen o se recogen las conversaciones hacia arriba.

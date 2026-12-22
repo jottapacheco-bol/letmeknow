@@ -337,11 +337,18 @@ class MainActivity : Activity() {
             addView(address)
         }), spaced())
 
-        setContentView(ScrollView(this).apply {
+        // Drawn again after a change (a switch, a choice): it stays where it was, not back at the top.
+        val keep = scroll?.scrollY ?: 0
+        scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
             addView(col)
-        })
+            post { scrollTo(0, keep) }
+        }
+        setContentView(scroll)
     }
+
+    /** The screen's scrolling page, to keep its place when the screen is drawn again. */
+    private var scroll: ScrollView? = null
 
     override fun onPause() {
         super.onPause()
