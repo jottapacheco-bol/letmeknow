@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.12
+
+- Ajustes del radio: al cambiar una opción, la pantalla ya no sube y baja por un instante; se queda quieta.
+
 ## 1.1.11
 
 - Modo compacto, «Hacia arriba»: la sombra de las conversaciones ya no se corta, y la separación con la campana es la misma de siempre. Si toca la orilla de arriba de la campana, donde está la sombra, responde igual. Con las conversaciones afuera hacia arriba, la campana no se arrastra: tóquela para recogerlas y luego muévala.

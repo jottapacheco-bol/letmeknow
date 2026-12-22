@@ -338,13 +338,20 @@ class MainActivity : Activity() {
         }), spaced())
 
         // Drawn again after a change (a switch, a choice): it stays where it was, not back at the top.
-        val keep = scroll?.scrollY ?: 0
-        scroll = ScrollView(this).apply {
-            setBackgroundColor(bg)
-            addView(col)
-            post { scrollTo(0, keep) }
-        }
-        setContentView(scroll)
+        // The same page is kept and filled again, and it goes back to its place before anything is drawn (moving it
+        // after drawing showed the top for an instant).
+        val page = scroll ?: ScrollView(this).also { scroll = it; setContentView(it) }
+        val keep = page.scrollY
+        page.setBackgroundColor(bg)
+        page.removeAllViews()
+        page.addView(col)
+        page.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                page.viewTreeObserver.removeOnPreDrawListener(this)
+                page.scrollTo(0, keep)
+                return true
+            }
+        })
     }
 
     /** The screen's scrolling page, to keep its place when the screen is drawn again. */
