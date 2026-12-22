@@ -294,7 +294,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     private fun outOfBell(): List<Pair<View, Float>> {
         fan?.let { f ->
             val h = if (f.height > 0) f.height else f.measuredHeight
-            return (f.childCount - 1 downTo 0).map { f.getChildAt(it) }.map { v -> v to (h - v.top).toFloat() }
+            // Not past the window's bottom edge (by then shrunk to a third, centered): beyond it they were cut off.
+            val end = h - look.px(84) * 0.3f / 2 - look.px(4)
+            return (f.childCount - 1 downTo 0).map { f.getChildAt(it) }.map { v -> v to (end - (v.top + v.height / 2f)) }
         }
         val root = bubbles ?: return emptyList()
         val bell = bellIn(root) ?: return emptyList()

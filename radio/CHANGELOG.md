@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.13
+
+- Modo compacto, «Hacia arriba»: al recogerse (y al salir), las conversaciones ya no se ven cortadas por un instante; se encogen hasta la orilla de su ventana, justo encima de la campana.
+
 ## 1.1.12
 
 - Ajustes del radio: al cambiar una opción, la pantalla ya no sube y baja por un instante; se queda quieta.
