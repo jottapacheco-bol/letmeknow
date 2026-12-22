@@ -825,11 +825,17 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (trail.size > 120) trail.subList(0, 60).clear()
         }
 
+        /** How high and how low the touched one may go so that none of them leaves the screen, above or below. */
+        private val topmost = -below.minOrNull()!!
+        private val deepest get() = context.resources.displayMetrics.heightPixels -
+            rows.indices.maxOf { below[it] + rows[it].height }
+
         fun moveTo(x: Int, y: Int, fingerX: Float) {
             lastTouch = now()
             left = fingerX < context.resources.displayMetrics.widthPixels / 2
-            lead.moveTo(x, y)
-            keep(x, y)
+            val inside = y.coerceIn(topmost, deepest.coerceAtLeast(topmost))
+            lead.moveTo(x, inside)
+            keep(x, inside)
         }
 
         /** The touched one's place [back] ms ago, between the two kept points around then. */
