@@ -184,7 +184,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             // Downward they come out in the bell's own window, which only grows down. Upward they come out in a
             // window of their own ([fan]) above it: growing the bell's window upward meant moving it too, and the
             // radio drew the bell in the wrong place for a moment.
-            if (spread) { if (Settings.spreadUp(context)) showFan(notices, arrived) else addConversations(root, notices, arrived, upward = false) }
+            // With no room above the bell for all of them, they come out downward this time: never over the bell.
+            if (spread && !(Settings.spreadUp(context) && showFan(notices, arrived))) {
+                dropFan()
+                addConversations(root, notices, arrived, upward = false)
+            }
             if (!spread && newest.key == arrived?.key) {
                 if (bellShown) {
                     // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
@@ -233,8 +237,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** Compact mode, spread upward: the conversations' own window, just above the bell's. */
     private var fan: LinearLayout? = null
 
-    private fun showFan(notices: List<Notice>, arrived: Notice?) {
-        val p = bubblesParams ?: return
+    /** False, showing nothing, when they don't all fit above the bell. */
+    private fun showFan(notices: List<Notice>, arrived: Notice?): Boolean {
+        val p = bubblesParams ?: return false
         val left = Settings.bubblesLeft(context)
         val pad = look.px(38)
         val box = fan ?: object : LinearLayout(context) {
@@ -272,14 +277,16 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
         val bellTop = p.y + pad
         val y = bellTop - look.px(22) - (box.measuredHeight - box.paddingBottom)
+        if (y < 0) { box.removeAllViews(); return false }
         val attached = box.isAttachedToWindow
         val params = (if (attached) box.layoutParams as? WindowManager.LayoutParams else null)
             ?: overlayParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
         params.x = p.x
-        params.y = y.coerceAtLeast(0)
+        params.y = y
         runCatching { if (attached) wm.updateViewLayout(box, params) else wm.addView(box, params) }
         fan = box
+        return true
     }
 
     private fun dropFan() {
@@ -662,9 +669,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        // With the conversations out above it, their window hides while the bell moves (it stays,
-                        // only unseen: the touch may be coming through it) and comes back over the bell's new place.
-                        if (spread && view.tag == COMPACT) fan?.let { it.animate().cancel(); it.alpha = 0f }
                         wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
                     }
                     if (gesture == 1) {
@@ -768,10 +772,17 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         private val stage = Stage()
         /** Between one bubble and the next, as chosen in Ajustes. */
         private val stagger = Settings.stagger(context)
-        private val rows = (0 until root.childCount).map { root.getChildAt(it) }
+        /** Compact, spread upward: the conversations above the bell (in their own window) move with it. */
+        private val above = fan
+        private val rows = (above?.let { f -> (0 until f.childCount).map { f.getChildAt(it) } } ?: emptyList()) +
+            (0 until root.childCount).map { root.getChildAt(it) }
         private val at = rows.indexOf(v)
         private val flyers = rows.map { Flyer(it, stage) }
         val lead: Flyer get() = flyers[at]
+        /** How far below the touched one each is on the screen (they may be in two windows). */
+        private val below = flyers.map { it.top - flyers[at].top }
+        /** The first one in the bell's window: where it lands says where that window goes. */
+        private val anchor = rows.indexOfFirst { it.parent === root }
         /** Where the touched one was, and when: a few points a second. */
         private val trail = ArrayList<Triple<Long, Int, Int>>()
         private var left = !(bubblesParams?.let { it.gravity and Gravity.END == Gravity.END } ?: true)
@@ -788,6 +799,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         init {
             flying = true
             root.alpha = 0f
+            above?.let { it.animate().cancel(); it.alpha = 0f }
             trail += Triple(now(), lead.left, lead.top)
             ticker.start()
         }
@@ -828,7 +840,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             for ((i, f) in flyers.withIndex()) {
                 if (i == at) continue
                 val (x, y) = place(t - abs(i - at) * stagger)
-                f.moveTo(xOf(rows[i], x), y + rows[i].top - v.top)
+                f.moveTo(xOf(rows[i], x), y + below[i])
             }
             if (t >= endsAt) finish()
         }
@@ -852,11 +864,12 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val insetX = if (wasLeft) rootAt[0] - params.x else 0
             val right = if (wasLeft) width else rootAt[0] + root.width + params.x
             val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
-            val winTop = (lead.top - v.top).coerceIn(insetY, lowest)
+            val a = rows[anchor]
+            val winTop = (lead.top + below[anchor] - a.top).coerceIn(insetY, lowest)
             val room = (width - root.width).coerceAtLeast(0)
             val x = (if (left) lead.left - pad - insetX else right - pad - (lead.left + v.width)).coerceIn(0, room)
             val leadX = if (left) insetX + x + pad else right - x - pad - v.width
-            val leadY = winTop + v.top
+            val leadY = winTop + a.top - below[anchor]
             // The touched one slides to its place (only if they didn't fit); the others keep following it.
             val fx = lead.left
             val fy = lead.top
@@ -899,12 +912,22 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             done = null
             root.alpha = 1f
             flying = false
+            // Compact mode, spread upward: the conversations are drawn again above the bell where it landed (or
+            // under it, if they no longer fit above).
+            if (above != null) {
+                refreshLater = false
+                main.post {
+                    refreshBubbles(null)
+                    fan?.alpha = 1f
+                    main.post { stage.remove() }
+                }
+                return
+            }
             // The real ones show at the new place first, then the pictures go: nothing blinks.
             main.post { stage.remove() }
-            // Compact mode, spread upward: the conversations come back above the bell where it landed, too.
-            if (refreshLater || fan != null) {
+            if (refreshLater) {
                 refreshLater = false
-                main.post { refreshBubbles(null); fan?.animate()?.alpha(1f)?.setDuration(220)?.start() }
+                main.post { refreshBubbles(null) }
             }
         }
     }
@@ -912,7 +935,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** The wave for dragging [v], when it is one of the bubbles. */
     private fun startWave(v: View): Wave? {
         val root = bubbles ?: return null
-        if (v.parent !== root) return null
+        if (v.parent !== root && (fan == null || v.parent !== fan)) return null
         return Wave(v, root)
     }
 
