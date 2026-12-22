@@ -1,8 +1,8 @@
 # LetMeKnow del radio
 
-## 1.1.10
+## 1.1.11
 
-- Modo compacto, «Hacia arriba»: la ventana de las conversaciones ya no corta la sombra de la burbuja de abajo. Queda un poco más de espacio entre ella y la campana, el que ocupa la sombra.
+- Modo compacto, «Hacia arriba»: la sombra de las conversaciones ya no se corta, y la separación con la campana es la misma de siempre. Si toca la orilla de arriba de la campana, donde está la sombra, responde igual.
 
 ## 1.1.9
 

@@ -237,13 +237,33 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val p = bubblesParams ?: return
         val left = Settings.bubblesLeft(context)
         val pad = look.px(38)
-        val box = fan ?: LinearLayout(context).apply {
+        val box = fan ?: object : LinearLayout(context) {
+            /** This gesture began off the bubbles here: it belongs to whatever is under it in the bell's window. */
+            private var through = false
+
+            // Its empty bottom edge (room for the last shadow) lies over the top of the bell: touches there go on to
+            // the bell's window, as if this one weren't there.
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val x = e.x.toInt(); val y = e.y.toInt()
+                    val r = android.graphics.Rect()
+                    through = (0 until childCount).none { getChildAt(it).let { c -> c.getHitRect(r); r.contains(x, y) } }
+                }
+                if (!through) return super.dispatchTouchEvent(e)
+                val under = bubbles ?: return false
+                val at = IntArray(2).also { under.getLocationOnScreen(it) }
+                val copy = MotionEvent.obtain(e)
+                copy.setLocation(e.rawX - at[0], e.rawY - at[1])
+                val done = under.dispatchTouchEvent(copy)
+                copy.recycle()
+                return done
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
-            // Room for the shadows, as in the bell's window. Below, just the shadow's reach (its blur and drop):
-            // this window must end above the bell, or its empty edge would take the touches meant for the bell.
-            setPadding(pad, pad, pad, look.px(36))
+            // Room for the shadows, as in the bell's window.
+            setPadding(pad, pad, pad, pad)
         }
         box.removeAllViews()
         box.gravity = if (left) Gravity.START else Gravity.END
@@ -251,8 +271,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
         val bellTop = p.y + pad
-        // The gap over the bell is as tall as that shadow room, so the window ends right at the bell's top.
-        val y = bellTop - box.paddingBottom - (box.measuredHeight - box.paddingBottom)
+        val y = bellTop - look.px(22) - (box.measuredHeight - box.paddingBottom)
         val attached = box.isAttachedToWindow
         val params = (if (attached) box.layoutParams as? WindowManager.LayoutParams else null)
             ?: overlayParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
