@@ -20,8 +20,8 @@ android {
         applicationId = "org.bolcr.letmeknow.radio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 81
-        versionName = "1.1.5"
+        versionCode = 82
+        versionName = "1.1.6"
         // Google's voice (Chirp 3 HD), the key Levite uses for its voices. Empty: the radio's own voice reads.
         // On GitHub it comes from the repository's secret of the same name.
         val ttsKey = keys.getProperty("TTS_KEY_LEVITE") ?: providers.environmentVariable("TTS_KEY_LEVITE").orNull ?: ""

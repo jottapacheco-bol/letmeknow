@@ -162,8 +162,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         root.visibility = View.VISIBLE
         root.removeAllViews()
         rowOf.clear()
-        root.gravity = if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END
         val compact = Settings.compact(context)
+        // Upward, the bubbles sit on the window's bottom: while the radio is still moving the window to its new place
+        // and size, the bell drawn in the old window is already where it belongs (it jumped for a moment otherwise).
+        root.gravity = (if (Settings.bubblesLeft(context)) Gravity.START else Gravity.END) or
+            (if (compact && Settings.spreadUp(context)) Gravity.BOTTOM else Gravity.TOP)
         if (!compact) spread = false
         // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
         // compact bubble, they all show their names already).

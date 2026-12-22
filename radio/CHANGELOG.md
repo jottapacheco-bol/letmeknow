@@ -1,5 +1,10 @@
 # LetMeKnow del radio
 
+## 1.1.6
+
+- Modo compacto: la campana ya no da un salto cuando salen o se recogen las conversaciones hacia arriba.
+- El borde gris de las burbujas es todavía un poco más oscuro.
+
 ## 1.1.5
 
 - El borde de la campana es un gris más oscuro y más delgado, y todas las burbujas (y el «+N») llevan ahora el mismo borde.

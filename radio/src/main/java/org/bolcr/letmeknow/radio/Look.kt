@@ -32,7 +32,7 @@ class Look(context: Context) {
     val solidBack = if (dark) Color.rgb(26, 30, 37) else Color.WHITE
 
     /** The bubbles' edge (the bell's too): a soft gray line that stands apart from the glass and from what is behind. */
-    val ring = if (dark) Color.rgb(138, 146, 158) else Color.rgb(150, 158, 170)
+    val ring = if (dark) Color.rgb(98, 105, 116) else Color.rgb(128, 136, 148)
     val ringWidth get() = px(2).coerceAtLeast(2)
 
     /** A bubble's glass with its [ring] edge. */
