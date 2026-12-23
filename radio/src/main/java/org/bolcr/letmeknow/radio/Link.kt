@@ -97,7 +97,7 @@ class Link(context: Context, private val onMessage: (JSONObject) -> Unit, privat
     }
 
     private fun candidates(): List<String> =
-        listOfNotNull(Settings.phoneAddress(app).ifBlank { null }, nsdHost, gateway(), Settings.lastPhone(app))
+        listOfNotNull(nsdHost, gateway(), Settings.lastPhone(app))
             .distinct()
 
     private fun wifi(): Network? {

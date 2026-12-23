@@ -8,12 +8,10 @@ import android.graphics.PorterDuff
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
-import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -306,7 +304,7 @@ class MainActivity : Activity() {
 
         // When dragging the bubbles, how far behind each one follows the one next to it.
         val steps = row()
-        listOf(0L to "Juntas", 100L to "0,1 s", 200L to "0,2 s", 300L to "0,3 s").forEachIndexed { i, (ms, label) ->
+        listOf(0L to "Juntas", 30L to "0,03 s", 60L to "0,06 s", 100L to "0,1 s").forEachIndexed { i, (ms, label) ->
             val on = Settings.stagger(this) == ms
             steps.addView(pill(label, if (on) Look.ORANGE else look.chip, if (on) Look.ON_ORANGE else look.ink) {
                 Settings.setStagger(this, ms)
@@ -319,22 +317,6 @@ class MainActivity : Activity() {
             addView(text("Cuánto tarda cada una en seguir a la de al lado:", 18f, look.soft, false),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(8) })
             addView(steps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        }), spaced())
-
-        val address = EditText(this).apply {
-            setText(Settings.phoneAddress(this@MainActivity))
-            hint = "Se busca solo"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))
-            setTextColor(look.ink)
-            setHintTextColor(look.soft)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-            setOnFocusChangeListener { _, has -> if (!has) Settings.setPhoneAddress(this@MainActivity, text.toString()) }
-        }
-        col.addView(card(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(text("Dirección del teléfono (solo si no lo encuentra)", 20f, look.soft, false))
-            addView(address)
         }), spaced())
 
         // Drawn again after a change (a switch, a choice): it stays where it was, not back at the top.

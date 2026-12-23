@@ -184,7 +184,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             // Downward they come out in the bell's own window, which only grows down. Upward they come out in a
             // window of their own ([fan]) above it: growing the bell's window upward meant moving it too, and the
             // radio drew the bell in the wrong place for a moment.
-            if (spread) { if (Settings.spreadUp(context)) showFan(notices, arrived) else addConversations(root, notices, arrived, upward = false) }
+            if (spread && !(Settings.spreadUp(context) && showFan(notices, arrived))) {
+                dropFan()
+                addConversations(root, notices, arrived, upward = false)
+            }
             if (!spread && newest.key == arrived?.key) {
                 if (bellShown) {
                     // From the bell to who wrote: the same unfolding as the other bubbles, once it is laid out.
@@ -198,8 +201,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /**
-     * Every conversation's bubble (four at most, then «+N»), top to bottom, or bottom to top when [upward]: then the
-     * newest is the nearest to the compact bell, which comes after them.
+     * Every conversation's bubble (four at most, then «+N»), the newest on top. Coming out upward ([upward]) changes
+     * only where they come from, not their order: the newest is still on top, and «+N» ends next to the bell.
      */
     private fun addConversations(root: LinearLayout, notices: List<Notice>, arrived: Notice?, upward: Boolean) {
         val views = ArrayList<Pair<View, LinearLayout.LayoutParams>>()
@@ -219,7 +222,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             drag(more) { openAll() }
             views += more to LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) }
         }
-        if (upward) views.reverse()
         views.forEach { (v, lp) ->
             if (root.childCount == 0) lp.topMargin = 0
             root.addView(v, lp)
@@ -233,8 +235,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** Compact mode, spread upward: the conversations' own window, just above the bell's. */
     private var fan: LinearLayout? = null
 
-    private fun showFan(notices: List<Notice>, arrived: Notice?) {
-        val p = bubblesParams ?: return
+    /** False, showing nothing, when the bell's window isn't there. */
+    private fun showFan(notices: List<Notice>, arrived: Notice?): Boolean {
+        val p = bubblesParams ?: return false
         val left = Settings.bubblesLeft(context)
         val pad = look.px(38)
         val box = fan ?: object : LinearLayout(context) {
@@ -270,16 +273,56 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         addConversations(box, notices, arrived, upward = true)
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         // The nearest bubble ends the usual gap above the bell, at the same side of the screen.
-        val bellTop = p.y + pad
-        val y = bellTop - look.px(22) - (box.measuredHeight - box.paddingBottom)
+        var y = p.y + pad - look.px(22) - (box.measuredHeight - box.paddingBottom)
+        // No room for all of them above the bell (and under Android's top bar, when it shows): the bell comes down
+        // just enough, as when it is let go there.
+        val highest = (topBar() - pad).coerceAtLeast(0)
+        if (y < highest) {
+            p.y += highest - y
+            y = highest
+            Settings.setBubblesY(context, p.y)
+            bubbles?.let { b -> runCatching { wm.updateViewLayout(b, p) } }
+        }
         val attached = box.isAttachedToWindow
         val params = (if (attached) box.layoutParams as? WindowManager.LayoutParams else null)
             ?: overlayParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         params.gravity = Gravity.TOP or if (left) Gravity.START else Gravity.END
         params.x = p.x
-        params.y = y.coerceAtLeast(0)
+        params.y = y
         runCatching { if (attached) wm.updateViewLayout(box, params) else wm.addView(box, params) }
         fan = box
+        box.post { alignFan() }
+        return true
+    }
+
+    /**
+     * Where the bell really is may not be where its window was asked to go: near the bottom edge the radio pushes the
+     * window up. Once both are on screen, the conversations are put the usual gap above where the bell really is.
+     */
+    private fun alignFan() {
+        val f = fan ?: return
+        val root = bubbles ?: return
+        val bell = bellIn(root) ?: return
+        if (!f.isAttachedToWindow || !root.isAttachedToWindow || f.childCount == 0) return
+        val params = f.layoutParams as? WindowManager.LayoutParams ?: return
+        val rootAt = IntArray(2).also { root.getLocationOnScreen(it) }
+        val fanAt = IntArray(2).also { f.getLocationOnScreen(it) }
+        val bellTop = rootAt[1] + bell.top
+        val lastBottom = fanAt[1] + f.getChildAt(f.childCount - 1).bottom
+        val off = bellTop - look.px(22) - lastBottom
+        if (off == 0 || params.y + off < (topBar() - f.paddingTop).coerceAtLeast(0)) return
+        params.y += off
+        runCatching { wm.updateViewLayout(f, params) }
+    }
+
+    /** How tall Android's bar at the top of the screen is, while it shows; no bubble goes under it. */
+    private fun topBar(): Int {
+        val b = bubbles ?: return 0
+        // The radio's own bar (back, home, the clock) is at the top too, and the insets don't always count it: the
+        // part of the screen left free for apps says where it ends.
+        val free = android.graphics.Rect().also { b.getWindowVisibleDisplayFrame(it) }
+        val inset = b.rootWindowInsets?.systemWindowInsetTop ?: 0
+        return maxOf(inset, free.top).coerceIn(0, context.resources.displayMetrics.heightPixels / 3)
     }
 
     private fun dropFan() {
@@ -662,9 +705,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                         view.animate().cancel()
                         view.scaleX = 1f; view.scaleY = 1f
                         gesture = 1
-                        // With the conversations out above it the bell doesn't move: they are in another window, which
-                        // wouldn't follow (and the touch may be coming through that window). A touch gathers them first.
-                        if (spread && fan != null && view.tag == COMPACT) gesture = 3
                         wave = if (gesture == 1) startWave(view)?.also { fromLeft = it.lead.left; fromTop = it.lead.top } else null
                     }
                     if (gesture == 1) {
@@ -768,10 +808,22 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         private val stage = Stage()
         /** Between one bubble and the next, as chosen in Ajustes. */
         private val stagger = Settings.stagger(context)
-        private val rows = (0 until root.childCount).map { root.getChildAt(it) }
+        /**
+         * How often the touched one's place is kept: at most half the delay between bubbles. Kept less often than
+         * that, a short delay asked for a place not kept yet, so the others stood still and then jumped.
+         */
+        private val sample = (stagger / 2).coerceIn(16L, SAMPLE_MS)
+        /** Compact, spread upward: the conversations above the bell (in their own window) move with it. */
+        private val above = fan
+        private val rows = (above?.let { f -> (0 until f.childCount).map { f.getChildAt(it) } } ?: emptyList()) +
+            (0 until root.childCount).map { root.getChildAt(it) }
         private val at = rows.indexOf(v)
         private val flyers = rows.map { Flyer(it, stage) }
         val lead: Flyer get() = flyers[at]
+        /** How far below the touched one each is on the screen (they may be in two windows). */
+        private val below = flyers.map { it.top - flyers[at].top }
+        /** The first one in the bell's window: where it lands says where that window goes. */
+        private val anchor = rows.indexOfFirst { it.parent === root }
         /** Where the touched one was, and when: a few points a second. */
         private val trail = ArrayList<Triple<Long, Int, Int>>()
         private var left = !(bubblesParams?.let { it.gravity and Gravity.END == Gravity.END } ?: true)
@@ -788,6 +840,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         init {
             flying = true
             root.alpha = 0f
+            above?.let { it.animate().cancel(); it.alpha = 0f }
             trail += Triple(now(), lead.left, lead.top)
             ticker.start()
         }
@@ -799,16 +852,22 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
         private fun keep(x: Int, y: Int, force: Boolean = false) {
             val t = now()
-            if (!force && t - trail.last().first < SAMPLE_MS) return
+            if (!force && t - trail.last().first < sample) return
             trail += Triple(t, x, y)
             if (trail.size > 120) trail.subList(0, 60).clear()
         }
 
+        /** How high and how low the touched one may go so that none of them leaves the screen, above or below. */
+        private val topmost = topBar() - below.minOrNull()!!
+        private val deepest get() = context.resources.displayMetrics.heightPixels -
+            rows.indices.maxOf { below[it] + rows[it].height }
+
         fun moveTo(x: Int, y: Int, fingerX: Float) {
             lastTouch = now()
             left = fingerX < context.resources.displayMetrics.widthPixels / 2
-            lead.moveTo(x, y)
-            keep(x, y)
+            val inside = y.coerceIn(topmost, deepest.coerceAtLeast(topmost))
+            lead.moveTo(x, inside)
+            keep(x, inside)
         }
 
         /** The touched one's place [back] ms ago, between the two kept points around then. */
@@ -828,7 +887,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             for ((i, f) in flyers.withIndex()) {
                 if (i == at) continue
                 val (x, y) = place(t - abs(i - at) * stagger)
-                f.moveTo(xOf(rows[i], x), y + rows[i].top - v.top)
+                f.moveTo(xOf(rows[i], x), y + below[i])
             }
             if (t >= endsAt) finish()
         }
@@ -852,11 +911,20 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             val insetX = if (wasLeft) rootAt[0] - params.x else 0
             val right = if (wasLeft) width else rootAt[0] + root.width + params.x
             val lowest = (dm.heightPixels - root.height + root.paddingBottom).coerceAtLeast(insetY)
-            val winTop = (lead.top - v.top).coerceIn(insetY, lowest)
+            // Spread upward, the conversations above the bell must fit under the top of the screen too.
+            // Under Android's top bar when it shows; spread upward, the conversations above the bell fit there too.
+            val bar = topBar()
+            val own = (bar - root.paddingTop).coerceAtLeast(0)
+            val fanNeeds = above?.let { f ->
+                look.px(22) + f.height - f.paddingBottom - root.paddingTop + (bar - f.paddingTop).coerceAtLeast(0)
+            } ?: 0
+            val highest = (insetY + maxOf(own, fanNeeds)).coerceAtMost(lowest)
+            val a = rows[anchor]
+            val winTop = (lead.top + below[anchor] - a.top).coerceIn(highest, lowest)
             val room = (width - root.width).coerceAtLeast(0)
             val x = (if (left) lead.left - pad - insetX else right - pad - (lead.left + v.width)).coerceIn(0, room)
             val leadX = if (left) insetX + x + pad else right - x - pad - v.width
-            val leadY = winTop + v.top
+            val leadY = winTop + a.top - below[anchor]
             // The touched one slides to its place (only if they didn't fit); the others keep following it.
             val fx = lead.left
             val fy = lead.top
@@ -899,16 +967,30 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             done = null
             root.alpha = 1f
             flying = false
+            // Compact mode, spread upward: the conversations are drawn again above the bell where it landed (or
+            // under it, if they no longer fit above).
+            if (above != null) {
+                refreshLater = false
+                main.post {
+                    refreshBubbles(null)
+                    fan?.alpha = 1f
+                    main.post { stage.remove() }
+                }
+                return
+            }
             // The real ones show at the new place first, then the pictures go: nothing blinks.
             main.post { stage.remove() }
-            if (refreshLater) { refreshLater = false; main.post { refreshBubbles(null) } }
+            if (refreshLater) {
+                refreshLater = false
+                main.post { refreshBubbles(null) }
+            }
         }
     }
 
     /** The wave for dragging [v], when it is one of the bubbles. */
     private fun startWave(v: View): Wave? {
         val root = bubbles ?: return null
-        if (v.parent !== root) return null
+        if (v.parent !== root && (fan == null || v.parent !== fan)) return null
         return Wave(v, root)
     }
 
@@ -1280,7 +1362,49 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             shownMsgs += card to m
         }
         // Earlier messages above: the window opens at the bottom, on the newest; a small sign says there are more.
-        val scroll = ScrollView(context).apply { addView(body); isVerticalScrollBarEnabled = true; isScrollbarFadingEnabled = true }
+        // Two fingers on the words make the letters bigger or smaller, as A+ and A− do: they grow under the fingers
+        // and the new size is kept when the fingers lift.
+        val scroll = object : ScrollView(context) {
+            private var pinching = false
+            private var k = 1f
+            private val sizes = ArrayList<Pair<TextView, Float>>()
+            private fun collect(v: View) {
+                if (v is TextView) sizes += v to v.textSize
+                if (v is ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
+            }
+            private val pinch = android.view.ScaleGestureDetector(context, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean {
+                    pinching = true
+                    k = 1f
+                    sizes.clear()
+                    collect(body)
+                    // Whatever the first finger had started (a scroll, a touch on a picture) is called off.
+                    val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                    superDispatch(cancel)
+                    cancel.recycle()
+                    return true
+                }
+                override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                    k = (k * d.scaleFactor).coerceIn(0.8f / scale, 1.6f / scale)
+                    sizes.forEach { (t, px) -> t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px * k) }
+                    return true
+                }
+                override fun onScaleEnd(d: android.view.ScaleGestureDetector) {
+                    val next = scale * k
+                    if (abs(next - scale) >= 0.05f) {
+                        Settings.setTextScale(context, next)
+                        main.post { showRead(key, fade = true) }
+                    } else sizes.forEach { (t, px) -> t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px) }
+                }
+            })
+            fun superDispatch(e: MotionEvent) = super.dispatchTouchEvent(e)
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+                pinch.onTouchEvent(e)
+                val swallow = pinching
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) pinching = false
+                return if (swallow) true else super.dispatchTouchEvent(e)
+            }
+        }.apply { addView(body); isVerticalScrollBarEnabled = true; isScrollbarFadingEnabled = true }
         chatScroll = scroll
         val earlier = (msgs.size - 1).coerceAtLeast(0)
         val more = row(Gravity.CENTER).apply {

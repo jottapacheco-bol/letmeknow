@@ -1,5 +1,55 @@
 # LetMeKnow del radio
 
+## 1.1.26
+
+- Ajustes: se quitó «Dirección del teléfono». El radio siempre encuentra el teléfono solo.
+
+## 1.1.25
+
+- En la conversación, con dos dedos sobre el texto la letra se agranda o se achica, igual que con A+ y A−. El tamaño nuevo se guarda al soltar.
+
+## 1.1.24
+
+- Modo compacto, hacia arriba: las conversaciones quedan en el mismo orden que hacia abajo, la más nueva arriba. Solo cambia de dónde salen. La burbujita «+N» queda al lado de la campana.
+
+## 1.1.23
+
+- La barra de arriba del radio (atrás, inicio, la hora) ahora se mide completa: la burbuja de más arriba ya no queda un poco cortada.
+
+## 1.1.22
+
+- Las burbujas ya no quedan debajo de la barra de arriba de Android cuando está visible: ni al arrastrar, ni al soltar, ni las conversaciones que salen hacia arriba.
+
+## 1.1.21
+
+- Modo compacto, hacia arriba: abajo en el borde, la conversación más cercana ya no tapa la campana. Las conversaciones se colocan donde la campana quedó de verdad.
+
+## 1.1.20
+
+- Al arrastrar, ninguna burbuja se sale de la pantalla, ni por arriba ni por abajo: todas se detienen en el borde juntas.
+
+## 1.1.19
+
+- Modo compacto, hacia arriba: si arriba de la campana no caben todas las conversaciones, ya no salen hacia abajo. La campana baja lo justo para que quepan, igual que hacia abajo se acomodan al soltarlas.
+
+## 1.1.18
+
+- Al arrastrar las burbujas con 0,03 o 0,06 s, ahora siguen fluidas, sin saltitos.
+
+## 1.1.17
+
+- Modo compacto, hacia arriba: al arrastrar la campana, las conversaciones la siguen en vez de esconderse.
+- También se pueden arrastrar desde cualquiera de las conversaciones.
+- Si arriba de la campana no caben todas, esa vez salen hacia abajo, para que nunca tapen la campana.
+
+## 1.1.16
+
+- Ajustes, «Al arrastrar las burbujas»: ahora se escoge entre Juntas, 0,03 s, 0,06 s y 0,1 s. Si estaba en 0,2 o 0,3 s, queda en 0,1 s.
+
+## 1.1.15
+
+- Modo compacto, «Hacia arriba»: con las conversaciones afuera, la campana ya se puede arrastrar. Mientras se mueve, las conversaciones se esconden y vuelven a aparecer encima de la campana donde la suelte.
+
 ## 1.1.14
 
 - Al salir y al recogerse, cada burbuja ya no se ve cortada en una caja por un instante: su sombra se desvanece junto con ella.
