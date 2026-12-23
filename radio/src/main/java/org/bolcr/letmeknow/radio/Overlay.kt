@@ -201,8 +201,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     /**
-     * Every conversation's bubble (four at most, then «+N»), top to bottom, or bottom to top when [upward]: then the
-     * newest is the nearest to the compact bell, which comes after them.
+     * Every conversation's bubble (four at most, then «+N»), the newest on top. Coming out upward ([upward]) changes
+     * only where they come from, not their order: the newest is still on top, and «+N» ends next to the bell.
      */
     private fun addConversations(root: LinearLayout, notices: List<Notice>, arrived: Notice?, upward: Boolean) {
         val views = ArrayList<Pair<View, LinearLayout.LayoutParams>>()
@@ -222,7 +222,6 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             drag(more) { openAll() }
             views += more to LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(12) }
         }
-        if (upward) views.reverse()
         views.forEach { (v, lp) ->
             if (root.childCount == 0) lp.topMargin = 0
             root.addView(v, lp)

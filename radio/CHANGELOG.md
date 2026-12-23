@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.24
+
+- Modo compacto, hacia arriba: las conversaciones quedan en el mismo orden que hacia abajo, la más nueva arriba. Solo cambia de dónde salen. La burbujita «+N» queda al lado de la campana.
+
 ## 1.1.23
 
 - La barra de arriba del radio (atrás, inicio, la hora) ahora se mide completa: la burbuja de más arriba ya no queda un poco cortada.
