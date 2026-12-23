@@ -50,6 +50,8 @@ class MainActivity : Activity() {
     private lateinit var batteryState: TextView
     private var networkState: TextView? = null
     private lateinit var radioState: TextView
+    private lateinit var callsState: TextView
+    private lateinit var lastCallState: TextView
     private lateinit var unlockState: TextView
     private lateinit var adapter: Apps
 
@@ -57,6 +59,7 @@ class MainActivity : Activity() {
         /** The work profile's colour (the same purple as on the radio). */
         const val WORK = 0xFF8E6BE8.toInt()
         const val LOCAL_API = 37
+        const val CALLS = 8
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     }
 
@@ -90,6 +93,10 @@ class MainActivity : Activity() {
             networkState = step(head, "4. Ver el radio en el Wi-Fi", "Permitir") { requestPermissions(arrayOf(LOCAL_NETWORK), 7) }
             if (!localNetworkOn()) requestPermissions(arrayOf(LOCAL_NETWORK), 7)
         }
+
+        callsState = step(head, (if (Build.VERSION.SDK_INT >= LOCAL_API) "5" else "4") + ". Llamadas perdidas en el radio", "Permitir") { askCalls() }
+        lastCallState = Ui.text(c, "", 14f, soft)
+        head.add(lastCallState, top = Ui.dp(c, 4))
 
         radioState = Ui.text(c, "", 17f, ink)
         head.add(radioState, top = Ui.dp(c, 22))
@@ -174,8 +181,17 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CALLS) {
+            if (Calls.allowed(this)) Listener.instance?.callsAllowed()
+            // Said no for good (Android no longer asks): it can only be allowed in the app's own page.
+            val closed = Calls.PERMISSIONS.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED && !shouldShowRequestPermissionRationale(it) }
+            if (permissions.isNotEmpty() && closed) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
         if (localNetworkOn()) Server.announceAgain(this)
     }
+
+    /** The call log, the contacts (the name) and calling back, all in one go. */
+    private fun askCalls() = requestPermissions(Calls.PERMISSIONS, CALLS)
 
     /** Android 17 blocks the radio on the Wi-Fi until "local network" is allowed. */
     private fun localNetworkOn() =
@@ -199,6 +215,8 @@ class MainActivity : Activity() {
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         show(batteryState, pm.isIgnoringBatteryOptimizations(packageName), "Listo", "Recomendado")
         networkState?.let { show(it, localNetworkOn(), "Listo", "Falta: sin esto no encuentra el radio") }
+        show(callsState, Calls.allAllowed(this), "Listo", "Falta: registro de llamadas, contactos y llamar")
+        lastCallState.text = Calls.lastCall.let { if (it.isEmpty()) "Última llamada perdida: ninguna todavía" else "Última llamada perdida: $it" }
         val radio = Server.radio
         radioState.text = if (radio != null) "✅ Radio conectado ($radio)"
         else "⏳ Esperando al radio… (este teléfono: " + Server.addresses().joinToString(", ").ifEmpty { "sin Wi-Fi" } + ")"

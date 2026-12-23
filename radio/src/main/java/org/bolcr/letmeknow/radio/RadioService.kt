@@ -29,6 +29,7 @@ class RadioService : Service() {
         overlay = Overlay(this) { link.send(it) }
         link = Link(this, ::message) { host ->
             phone = host
+            if (host != null) overlay.phoneConnected() else overlay.phoneGone()
             watchers.toList().forEach { it() }
         }
         overlay.start()
@@ -66,6 +67,7 @@ class RadioService : Service() {
                 Settings.hearAll(this, shown)
                 Inbox.replace(shown) { Settings.ignoredTime(it) }
             }
+            Protocol.BATTERY -> overlay.phoneBattery(msg.optInt("level", -1), msg.optBoolean("charging"))
             Protocol.UNLOCKED -> overlay.phoneUnlocked()
             Protocol.POST -> msg.optJSONObject("n")?.let { runCatching { Notice.fromJson(it) }.getOrNull() }?.let {
                 if (Settings.ignored(it)) Inbox.remove(it.key) else Inbox.put(it, Settings.fresh(this, it), Settings.ignoredTime(it))

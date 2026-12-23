@@ -11,8 +11,8 @@ android {
         applicationId = "org.bolcr.letmeknow"
         minSdk = 26
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.1.0"
+        versionCode = 21
+        versionName = "1.1.1"
     }
 
     // The fixed signature (the SIGNING_KEYSTORE secret, put in place by CI), so every version installs over the last.

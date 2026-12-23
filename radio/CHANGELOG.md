@@ -1,5 +1,12 @@
 # LetMeKnow del radio
 
+## 1.1.27
+
+- Batería baja del teléfono (20 % o menos, sin cargar), que no es una burbuja. En el modo compacto, el borde de la campana es un aro rojo casi vacío con una pilita. En el modo normal, una cápsula con el número encima de las burbujas; un toque la esconde hasta el siguiente aviso.
+- La voz dice la batería al conectarse el teléfono, y otra vez al 10 % y al 5 %. No habla con «Al llegar» en «Nada». Al conectar el cargador, el aviso se pone verde y se va.
+- Llamadas perdidas: una burbuja con el nombre y un botón verde para devolver la llamada, con 3 segundos para cancelar. En su ventana están «Llamar» e «Ignorar».
+- Necesita LetMeKnow del teléfono 1.1.1.
+
 ## 1.1.26
 
 - Ajustes: se quitó «Dirección del teléfono». El radio siempre encuentra el teléfono solo.
