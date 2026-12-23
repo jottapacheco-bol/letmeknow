@@ -8,12 +8,10 @@ import android.graphics.PorterDuff
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
-import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -319,22 +317,6 @@ class MainActivity : Activity() {
             addView(text("Cuánto tarda cada una en seguir a la de al lado:", 18f, look.soft, false),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(8) })
             addView(steps, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.px(10) })
-        }), spaced())
-
-        val address = EditText(this).apply {
-            setText(Settings.phoneAddress(this@MainActivity))
-            hint = "Se busca solo"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, look.sp(22f))
-            setTextColor(look.ink)
-            setHintTextColor(look.soft)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-            setOnFocusChangeListener { _, has -> if (!has) Settings.setPhoneAddress(this@MainActivity, text.toString()) }
-        }
-        col.addView(card(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(text("Dirección del teléfono (solo si no lo encuentra)", 20f, look.soft, false))
-            addView(address)
         }), spaced())
 
         // Drawn again after a change (a switch, a choice): it stays where it was, not back at the top.

@@ -7,9 +7,6 @@ import android.content.res.Configuration
 object Settings {
     private fun prefs(c: Context) = c.getSharedPreferences("radio", Context.MODE_PRIVATE)
 
-    /** An address typed by hand, when the phone is not found by itself. Empty: find it. */
-    fun phoneAddress(c: Context): String = prefs(c).getString("phone", "").orEmpty()
-    fun setPhoneAddress(c: Context, v: String) = prefs(c).edit().putString("phone", v.trim()).apply()
 
     fun lastPhone(c: Context): String? = prefs(c).getString("last", null)
     fun setLastPhone(c: Context, v: String) = prefs(c).edit().putString("last", v).apply()

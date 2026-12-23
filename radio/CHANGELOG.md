@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.26
+
+- Ajustes: se quitó «Dirección del teléfono». El radio siempre encuentra el teléfono solo.
+
 ## 1.1.25
 
 - En la conversación, con dos dedos sobre el texto la letra se agranda o se achica, igual que con A+ y A−. El tamaño nuevo se guarda al soltar.
