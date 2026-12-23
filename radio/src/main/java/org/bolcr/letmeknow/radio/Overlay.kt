@@ -1362,7 +1362,49 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             shownMsgs += card to m
         }
         // Earlier messages above: the window opens at the bottom, on the newest; a small sign says there are more.
-        val scroll = ScrollView(context).apply { addView(body); isVerticalScrollBarEnabled = true; isScrollbarFadingEnabled = true }
+        // Two fingers on the words make the letters bigger or smaller, as A+ and A− do: they grow under the fingers
+        // and the new size is kept when the fingers lift.
+        val scroll = object : ScrollView(context) {
+            private var pinching = false
+            private var k = 1f
+            private val sizes = ArrayList<Pair<TextView, Float>>()
+            private fun collect(v: View) {
+                if (v is TextView) sizes += v to v.textSize
+                if (v is ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
+            }
+            private val pinch = android.view.ScaleGestureDetector(context, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean {
+                    pinching = true
+                    k = 1f
+                    sizes.clear()
+                    collect(body)
+                    // Whatever the first finger had started (a scroll, a touch on a picture) is called off.
+                    val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                    superDispatch(cancel)
+                    cancel.recycle()
+                    return true
+                }
+                override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                    k = (k * d.scaleFactor).coerceIn(0.8f / scale, 1.6f / scale)
+                    sizes.forEach { (t, px) -> t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px * k) }
+                    return true
+                }
+                override fun onScaleEnd(d: android.view.ScaleGestureDetector) {
+                    val next = scale * k
+                    if (abs(next - scale) >= 0.05f) {
+                        Settings.setTextScale(context, next)
+                        main.post { showRead(key, fade = true) }
+                    } else sizes.forEach { (t, px) -> t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px) }
+                }
+            })
+            fun superDispatch(e: MotionEvent) = super.dispatchTouchEvent(e)
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+                pinch.onTouchEvent(e)
+                val swallow = pinching
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) pinching = false
+                return if (swallow) true else super.dispatchTouchEvent(e)
+            }
+        }.apply { addView(body); isVerticalScrollBarEnabled = true; isScrollbarFadingEnabled = true }
         chatScroll = scroll
         val earlier = (msgs.size - 1).coerceAtLeast(0)
         val more = row(Gravity.CENTER).apply {

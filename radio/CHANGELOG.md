@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.25
+
+- En la conversación, con dos dedos sobre el texto la letra se agranda o se achica, igual que con A+ y A−. El tamaño nuevo se guarda al soltar.
+
 ## 1.1.24
 
 - Modo compacto, hacia arriba: las conversaciones quedan en el mismo orden que hacia abajo, la más nueva arriba. Solo cambia de dónde salen. La burbujita «+N» queda al lado de la campana.
