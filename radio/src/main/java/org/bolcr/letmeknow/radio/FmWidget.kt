@@ -221,22 +221,16 @@ object FmWidget {
 
     private var focus: android.media.AudioFocusRequest? = null
     private var audio: android.media.AudioManager? = null
-    /** The navigation app the radio had chosen before we took its place (given back when we're done). */
-    private var naviBefore: String? = null
-    /** LetMeKnow's own package name, noted when we first lower. */
-    private var appId: String? = null
 
     /**
-     * Makes LetMeKnow the radio's navigation app for a moment (it forgets the choice on restart, and maps take it
-     * back when they come to the front) and asks Android for a turn that lowers others: the radio's service then
+     * Makes LetMeKnow the radio's navigation app (maps take the place back by themselves when they come to the
+     * front) and asks Android for a turn that lowers others: the radio's service then
      * lowers the FM or the Bluetooth under our sound. False when the service doesn't take it (then we pause).
      */
     private fun duck(c: Context): Boolean {
         if (!Syu.ready) return false
         val mine = c.packageName
-        appId = mine
-        val before = naviApp()
-        if (before != mine && !Syu.sendText(Syu.MAIN, NAVI_CMD, mine)) return false
+        if (naviApp() != mine && !Syu.sendText(Syu.MAIN, NAVI_CMD, mine)) return false
         val am = c.getSystemService(android.media.AudioManager::class.java) ?: return false
         val r = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(android.media.AudioAttributes.Builder()
@@ -245,20 +239,19 @@ object FmWidget {
             .setOnAudioFocusChangeListener { }
             .build()
         val granted = runCatching { am.requestAudioFocus(r) }.getOrNull() == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        naviBefore = before
-        if (!granted) { giveBack(mine); return false }
+        if (!granted) return false
         focus = r
         audio = am
         return true
     }
 
-    /** Our turn ends, and the navigation app the radio had (a map) is chosen again, if we still hold its place. */
-    private fun giveBack(mine: String) {
+    /**
+     * Our turn ends. The navigation app the radio had is NOT chosen again: the order that chooses it may also save it
+     * as the one the radio opens when it starts, and that seems to be why Google Maps opened by itself.
+     */
+    private fun giveBack() {
         focus?.let { f -> runCatching { audio?.abandonAudioFocusRequest(f) } }
         focus = null
-        val before = naviBefore
-        naviBefore = null
-        if (!before.isNullOrEmpty() && before != mine && naviApp() == mine) Syu.sendText(Syu.MAIN, NAVI_CMD, before)
     }
 
     /** The navigation app the radio has chosen now (its system property), or null when it can't be read. */
@@ -296,7 +289,7 @@ object FmWidget {
         quietChecks = if (runCatching { sounding() }.getOrDefault(false)) 0 else quietChecks + 1
         if (quietChecks < QUIET_CHECKS) { main.postDelayed(::check, CHECK_MS); return }
         holding = false
-        if (focus != null) { appId?.let { giveBack(it) }; return }
+        if (focus != null) { giveBack(); return }
         // The source back, only if it is still none, or Android's own (our sound itself makes the radio switch to
         // it): any other one, the pastor chose meanwhile.
         mutedFrom?.let { from -> if (Syu.source == 0 || Syu.source == Syu.ANDROID) Syu.setSource(from) }
