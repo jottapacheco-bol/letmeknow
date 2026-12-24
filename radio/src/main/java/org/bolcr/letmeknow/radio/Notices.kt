@@ -10,8 +10,8 @@ import android.os.SystemClock
 import android.view.View
 
 /**
- * How low the phone's battery is, for the notice that is not a bubble (drawing 25): shown at 20 % or less while it
- * isn't charging. The voice says it on connecting, and again at 10 % and at 5 %.
+ * The phone's battery, for the notice that is not a bubble (drawing 25). Compact mode's ring shows it always; normal
+ * mode's capsule only at 20 % or less while it isn't charging ([shown]). The voice says it on connecting, and again at 10 % and at 5 %.
  */
 class PhoneBattery {
     var level = -1
@@ -115,11 +115,12 @@ class BatteryIcon(context: Context, private val level: Int, private val charging
 }
 
 /**
- * Compact mode: the bell's edge is the battery. A nearly empty ring around it, and a small battery at the bottom. It
- * is drawn over the bell, [BOX] wide for a bell of 84; [unit] is one of those in pixels.
+ * Compact mode: the bell's edge is the battery, always. Low, the ring is red with a small battery at the bottom. It
+ * is drawn over the bell, [BOX] wide for a bell of 84; [unit] is one of those in pixels. Not [low], the ring is green
+ * and has nothing at the bottom; [charging] shows the lightning there, the moment the charger is connected.
  */
-class BatteryRing(context: Context, private val level: Int, private val charging: Boolean, private val unit: Float) : View(context) {
-    private val color = if (charging) Look.GREEN else Look.RED
+class BatteryRing(context: Context, private val level: Int, private val low: Boolean, private val charging: Boolean, private val unit: Float) : View(context) {
+    private val color = if (low && !charging) Look.RED else Look.GREEN
     private val under = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = DARK; strokeWidth = 10 * unit }
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; color = this@BatteryRing.color; alpha = 72; strokeWidth = 7 * unit
@@ -151,6 +152,7 @@ class BatteryRing(context: Context, private val level: Int, private val charging
         canvas.drawCircle(cx, cy, r, track)
         // From the top to the left: the right corner has the number of conversations.
         canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -90f, -360f * level / 100f, false, arc)
+        if (!low && !charging) return
         val chip = RectF(cx - 25 * unit, cy + 31 * unit, cx + 25 * unit, cy + 59 * unit)
         if (charging) { chip.left = cx - 20 * unit; chip.right = cx + 20 * unit }
         solid.color = color

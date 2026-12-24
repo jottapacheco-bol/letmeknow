@@ -1,5 +1,11 @@
 # LetMeKnow del radio
 
+## 1.1.28
+
+- Modo compacto: el aro de la campana muestra siempre la batería del teléfono, también sin mensajes. Verde si no está baja; al 20 % o menos, rojo y con la pilita. Un toque ya no lo esconde.
+- Ajustes: «Batería del teléfono» enciende o apaga el aro, la cápsula y lo que dice la voz de la batería.
+- Modo compacto: al devolver una llamada, la burbuja muestra la foto de la persona y no la campana.
+
 ## 1.1.27
 
 - Batería baja del teléfono (20 % o menos, sin cargar), que no es una burbuja. En el modo compacto, el borde de la campana es un aro rojo casi vacío con una pilita. En el modo normal, una cápsula con el número encima de las burbujas; un toque la esconde hasta el siguiente aviso.

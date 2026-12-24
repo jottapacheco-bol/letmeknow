@@ -302,6 +302,12 @@ class MainActivity : Activity() {
             }
         }), spaced())
 
+        col.addView(card(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(switchRow(R.drawable.ic_battery, "Batería del teléfono", Settings.battery(this@MainActivity)) { Settings.setBattery(this@MainActivity, it) })
+            addView(text("En el modo compacto, el aro de la campana muestra siempre la batería: verde, o rojo con una pilita al 20 % o menos. En el modo normal solo sale una cápsula cuando está baja. La voz avisa cuando está baja.", 16f, look.soft, false))
+        }), spaced())
+
         // When dragging the bubbles, how far behind each one follows the one next to it.
         val steps = row()
         listOf(0L to "Juntas", 30L to "0,03 s", 60L to "0,06 s", 100L to "0,1 s").forEachIndexed { i, (ms, label) ->

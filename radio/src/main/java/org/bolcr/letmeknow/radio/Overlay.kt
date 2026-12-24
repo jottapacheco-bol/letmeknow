@@ -123,7 +123,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val BELL = "bell"
         /** Tag of the battery's ring around that bell. */
         const val RING = "ring"
-        /** Tag of the bell when it is out only for the battery, with no conversations. */
+        /** Tag of the bell when it is alone with the battery's ring, with no conversations. */
         const val LONE = "lone"
         /** How long there is to cancel after touching the green button of a missed call. */
         const val CALL_MS = 3_000L
@@ -169,7 +169,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             notices = listOf(c) + (notices - c)
             if (Settings.compact(context) && !spread) arrived = null
         }
-        val power = !Settings.muted() && (battery.shown || charged)
+        // Compact mode: the bell's ring always says the battery (so the bell is there without messages too). Normal
+        // mode: the capsule, only when it is low.
+        val power = Settings.battery(context) && !Settings.muted() &&
+            if (Settings.compact(context)) battery.level >= 0 else battery.shown || charged
         if ((notices.isEmpty() && !power) || panel != null) {
             if (!power) { capsuleShown = false; drawnStep = 0 }
             bubbles?.visibility = View.GONE
@@ -191,7 +194,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         // compact bubble, they all show their names already).
         arrived?.let { if (!spread) unfolded[it.key] = unfolded[it.key] ?: Runnable {} }
         // How the battery notice comes in: it beats only when it is news (a step down), not each time it is redrawn.
-        val beat = power && !charged && battery.step != drawnStep
+        val beat = power && !charged && battery.step > 0 && battery.step != drawnStep
         drawnStep = if (power) battery.step else 0
         if (compact && notices.isEmpty()) {
             spread = false
@@ -211,6 +214,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             if (spread) fold(bell as ViewGroup, animated = false)
             else {
                 rowOf[newest.key] = bell
+                // Drawn again while it is open (the battery went down one, a call is being returned): still who it is,
+                // not the bell over the photo.
+                if (unfolded[newest.key] != null) shape(bell as ViewGroup, folded = false, animated = false)
                 if (newest.key == arrived?.key) foldLater(newest.key, bell)
             }
             root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
@@ -264,25 +270,26 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun phoneBattery(level: Int, charging: Boolean) {
         if (level < 0) return
-        val shownBefore = battery.shown
+        val stepBefore = battery.step
         val before = battery.level
         val change = battery.update(level, charging)
         if (change.charged) {
             charged = true
             main.postDelayed({ leaveCharged() }, CHARGED_MS)
         } else if (battery.shown) charged = false
-        if (change.words != null && !Settings.muted() && Settings.arrival(context) != Settings.NONE) {
+        if (change.words != null && Settings.battery(context) && !Settings.muted() && Settings.arrival(context) != Settings.NONE) {
             queue.add(Turn("", whole = false, words = change.words))
             next()
         }
-        if (charged || battery.shown != shownBefore || (battery.shown && before != level)) refreshBubbles(null)
+        val seen = Settings.compact(context) || battery.shown
+        if (charged || battery.step != stepBefore || (seen && before != level)) refreshBubbles(null)
     }
 
     /** The green notice fades away, and what is under it stays. */
     private fun leaveCharged() {
         if (!charged) return
-        val root = bubbles
-        val v = root?.findViewWithTag<View>(RING)?.let { if (it.parent is View && (it.parent as View).tag == LONE) it.parent as View else it }
+        // Compact mode: only the lightning goes, the ring stays.
+        val v = if (Settings.compact(context)) null else bubbles?.findViewWithTag<View>(RING)
         if (v == null || !v.isAttachedToWindow || flying) { charged = false; refreshBubbles(null); return }
         v.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(320)
             .withEndAction { charged = false; refreshBubbles(null) }.start()
@@ -290,7 +297,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /** The battery's ring over a bell; [under] the small number (which must stay the last child). */
     private fun ringOn(face: FrameLayout, beat: Boolean, under: Boolean) {
-        val ring = BatteryRing(context, battery.level.coerceAtLeast(0), charged, look.px(84) / 84f).apply {
+        val ring = BatteryRing(context, battery.level.coerceAtLeast(0), battery.step > 0, charged, look.px(84) / 84f).apply {
             tag = RING
             contentDescription = "Batería del teléfono: ${battery.level} %"
         }
@@ -305,7 +312,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (beat) ring.pulse()
     }
 
-    /** Compact mode without conversations: the bell comes out only for the battery; a touch puts it away. */
+    /** Compact mode without conversations: the bell alone with its ring; it opens nothing, and can be dragged. */
     private fun loneBell(beat: Boolean): View {
         val ball = FrameLayout(context).apply {
             tag = LONE
@@ -316,7 +323,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84)))
         }
         ringOn(ball, beat, under = false)
-        drag(ball) { hideBattery(ball) }
+        drag(ball) { pulseTimes(ball, 1.12f, 0, delay = 0) }
         return ball
     }
 
