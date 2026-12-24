@@ -10,8 +10,8 @@ import android.os.SystemClock
 import android.view.View
 
 /**
- * The phone's battery, for the notice that is not a bubble (drawing 25). Compact mode's ring shows it always; normal
- * mode's capsule only at 20 % or less while it isn't charging ([shown]). The voice says it on connecting, and again at 10 % and at 5 %.
+ * The phone's battery, for the notice that is not a bubble (drawing 25). Compact mode's ring shows it whenever there
+ * are messages; without them, and in normal mode's capsule, only at 20 % or less while it isn't charging ([shown]). The voice says it on connecting, and again at 10 % and at 5 %.
  */
 class PhoneBattery {
     var level = -1
@@ -115,7 +115,7 @@ class BatteryIcon(context: Context, private val level: Int, private val charging
 }
 
 /**
- * Compact mode: the bell's edge is the battery, always. Low, the ring is red with a small battery at the bottom. It
+ * Compact mode: the bell's edge is the battery. Low, the ring is red with a small battery at the bottom. It
  * is drawn over the bell, [BOX] wide for a bell of 84; [unit] is one of those in pixels. Not [low], the ring is green
  * and has nothing at the bottom; [charging] shows the lightning there, the moment the charger is connected.
  */

@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.30
+
+- Modo compacto: sin mensajes, la campana ya no se queda en pantalla; sale solo si la batería del teléfono está baja, y un toque la esconde hasta que baje al siguiente aviso (10 % y 5 %). Con mensajes, el aro sigue siempre.
+
 ## 1.1.29
 
 - Al terminar de hablar, LetMeKnow ya no devuelve Google Maps como app de navegación (Maps la toma solo cuando se abre), para que Maps no se abra al encender el radio.

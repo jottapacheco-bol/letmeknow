@@ -123,7 +123,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val BELL = "bell"
         /** Tag of the battery's ring around that bell. */
         const val RING = "ring"
-        /** Tag of the bell when it is alone with the battery's ring, with no conversations. */
+        /** Tag of the bell when it is out only for the low battery, with no conversations. */
         const val LONE = "lone"
         /** How long there is to cancel after touching the green button of a missed call. */
         const val CALL_MS = 3_000L
@@ -169,10 +169,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             notices = listOf(c) + (notices - c)
             if (Settings.compact(context) && !spread) arrived = null
         }
-        // Compact mode: the bell's ring always says the battery (so the bell is there without messages too). Normal
-        // mode: the capsule, only when it is low.
+        // Compact mode: with messages the bell's ring always says the battery; without them the bell comes out only
+        // when it is low. Normal mode: the capsule, only when it is low.
         val power = Settings.battery(context) && !Settings.muted() &&
-            if (Settings.compact(context)) battery.level >= 0 else battery.shown || charged
+            (battery.shown || charged || (Settings.compact(context) && notices.isNotEmpty() && battery.level >= 0))
         if ((notices.isEmpty() && !power) || panel != null) {
             if (!power) { capsuleShown = false; drawnStep = 0 }
             bubbles?.visibility = View.GONE
@@ -288,8 +288,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** The green notice fades away, and what is under it stays. */
     private fun leaveCharged() {
         if (!charged) return
-        // Compact mode: only the lightning goes, the ring stays.
-        val v = if (Settings.compact(context)) null else bubbles?.findViewWithTag<View>(RING)
+        // Compact mode: over messages only the lightning goes and the ring stays; the bell alone leaves whole.
+        val v = bubbles?.findViewWithTag<View>(if (Settings.compact(context)) LONE else RING)
         if (v == null || !v.isAttachedToWindow || flying) { charged = false; refreshBubbles(null); return }
         v.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(320)
             .withEndAction { charged = false; refreshBubbles(null) }.start()
@@ -312,7 +312,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (beat) ring.pulse()
     }
 
-    /** Compact mode without conversations: the bell alone with its ring; it opens nothing, and can be dragged. */
+    /** Compact mode without conversations: the bell comes out only for the low battery; a touch puts it away. */
     private fun loneBell(beat: Boolean): View {
         val ball = FrameLayout(context).apply {
             tag = LONE
@@ -323,7 +323,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84)))
         }
         ringOn(ball, beat, under = false)
-        drag(ball) { pulseTimes(ball, 1.12f, 0, delay = 0) }
+        drag(ball) { hideBattery(ball) }
         return ball
     }
 
