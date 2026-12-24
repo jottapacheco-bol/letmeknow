@@ -99,6 +99,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         bubbles?.let { runCatching { wm.removeView(it) } }
         bubbles = null
         dropFan()
+        main.removeCallbacks(forgetBattery)
+        main.removeCallbacks(placeCall)
         ready?.second?.let { runCatching { it.release() } }
         ready = null
         speaker.shutdown()
@@ -119,6 +121,16 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         const val COMPACT = "compact"
         /** Tag of LetMeKnow's bell in compact mode's bubble. */
         const val BELL = "bell"
+        /** Tag of the battery's ring around that bell. */
+        const val RING = "ring"
+        /** Tag of the bell when it is out only for the low battery, with no conversations. */
+        const val LONE = "lone"
+        /** How long there is to cancel after touching the green button of a missed call. */
+        const val CALL_MS = 3_000L
+        /** How long the notice stays green after the charger is connected. */
+        const val CHARGED_MS = 2_200L
+        /** The phone's Wi-Fi may be back in a moment: its battery is kept on screen this long without it. */
+        const val GONE_MS = 60_000L
     }
 
     private fun changed(arrived: Notice?) {
@@ -144,21 +156,33 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     // ---------------------------------------------------------------- the bubbles
 
-    private fun refreshBubbles(arrived: Notice?) {
+    private fun refreshBubbles(arrivedNow: Notice?) {
         if (!allowed()) return
+        var arrived = arrivedNow
         // Not while the bubbles move: taking them away under the finger lost the touch and froze them.
         if (flying) { refreshLater = true; return }
         look = Look(context)
         // Silenced conversations (or everything, from the radio's screen) are not shown until the silence ends.
-        val notices = if (Settings.muted()) emptyList() else Inbox.all.filter { !Settings.muted(it) }
-        if (notices.isEmpty() || panel != null) {
+        var notices = if (Settings.muted()) emptyList() else Inbox.all.filter { !Settings.muted(it) }
+        // While a call can still be cancelled, its bubble is on top and stays, whatever else comes in.
+        notices.firstOrNull { it.key == calling }?.let { c ->
+            notices = listOf(c) + (notices - c)
+            if (Settings.compact(context) && !spread) arrived = null
+        }
+        // Compact mode: with messages the bell's ring always says the battery; without them the bell comes out only
+        // when it is low. Normal mode: the capsule, only when it is low.
+        val power = Settings.battery(context) && !Settings.muted() &&
+            (battery.shown || charged || (Settings.compact(context) && notices.isNotEmpty() && battery.level >= 0))
+        if ((notices.isEmpty() && !power) || panel != null) {
+            if (!power) { capsuleShown = false; drawnStep = 0 }
             bubbles?.visibility = View.GONE
             dropFan()
             return
         }
         val root = bubbles ?: createBubbles()
         // Compact mode: the bell already on screen opens in place for a new message, instead of coming in again.
-        val bellShown = root.visibility == View.VISIBLE && bellIn(root) != null
+        val bellShown = root.visibility == View.VISIBLE &&
+            (bellIn(root) != null || (0 until root.childCount).any { root.getChildAt(it).tag == LONE })
         root.visibility = View.VISIBLE
         root.removeAllViews()
         rowOf.clear()
@@ -168,16 +192,31 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (!spread) dropFan()
         // The one that just arrived comes in whole, with its name, and folds in 5 seconds (spread out from the
         // compact bubble, they all show their names already).
-        if (arrived != null && !spread) unfolded[arrived.key] = unfolded[arrived.key] ?: Runnable {}
+        arrived?.let { if (!spread) unfolded[it.key] = unfolded[it.key] ?: Runnable {} }
+        // How the battery notice comes in: it beats only when it is news (a step down), not each time it is redrawn.
+        val beat = power && !charged && battery.step > 0 && battery.step != drawnStep
+        drawnStep = if (power) battery.step else 0
+        if (compact && notices.isEmpty()) {
+            spread = false
+            dropFan()
+            val lone = loneBell(beat)
+            root.addView(lone, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
+            if (!bellShown) slideIn(lone)
+            return
+        }
         // Compact: LetMeKnow's own bubble, counting conversations. Folded it is the bell; a new message opens it with
         // who wrote for 5 seconds. Held, every conversation comes out under it, or above it ([Settings.spreadUp]),
         // until it is touched again ([spread]). The bell itself stays where it is on the screen.
         if (compact) {
             val newest = notices.first()
             val bell = bubble(newest, notices.size)
+            if (power) ringOn((bell as ViewGroup).getChildAt(0) as FrameLayout, beat)
             if (spread) fold(bell as ViewGroup, animated = false)
             else {
                 rowOf[newest.key] = bell
+                // Drawn again while it is open (the battery went down one, a call is being returned): still who it is,
+                // not the bell over the photo.
+                if (unfolded[newest.key] != null) shape(bell as ViewGroup, folded = false, animated = false)
                 if (newest.key == arrived?.key) foldLater(newest.key, bell)
             }
             root.addView(bell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
@@ -197,7 +236,234 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             }
             return
         }
+        // Normal mode: the battery's capsule on top of the bubbles, or alone in their place. It moves with them.
+        if (power) {
+            val cap = capsule()
+            val wasThere = capsuleShown
+            root.addView(cap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(50)))
+            if (!wasThere) slideIn(cap)
+            if (beat) pulseTimes(cap, 1.07f, 3, delay = if (wasThere) 0 else 600)
+        }
+        capsuleShown = power
         addConversations(root, notices, arrived, upward = false)
+    }
+
+    // ---------------------------------------------------------------- the phone's battery
+
+    private val battery = PhoneBattery()
+    /** The charger was just connected: the notice is green for a moment, then goes. */
+    private var charged = false
+    /** The step the notice was last drawn with, so it beats only when it goes down one. */
+    private var drawnStep = 0
+    private var capsuleShown = false
+    private val forgetBattery = Runnable { battery.forget(); refreshBubbles(null) }
+
+    fun phoneConnected() {
+        main.removeCallbacks(forgetBattery)
+        battery.connected()
+    }
+
+    fun phoneGone() {
+        main.removeCallbacks(forgetBattery)
+        main.postDelayed(forgetBattery, GONE_MS)
+    }
+
+    fun phoneBattery(level: Int, charging: Boolean) {
+        if (level < 0) return
+        val stepBefore = battery.step
+        val before = battery.level
+        val change = battery.update(level, charging)
+        if (change.charged) {
+            charged = true
+            main.postDelayed({ leaveCharged() }, CHARGED_MS)
+        } else if (battery.shown) charged = false
+        if (change.words != null && Settings.battery(context) && !Settings.muted() && Settings.arrival(context) != Settings.NONE) {
+            queue.add(Turn("", whole = false, words = change.words))
+            next()
+        }
+        val seen = Settings.compact(context) || battery.shown
+        if (charged || battery.step != stepBefore || (seen && before != level)) refreshBubbles(null)
+    }
+
+    /** The green notice fades away, and what is under it stays. */
+    private fun leaveCharged() {
+        if (!charged) return
+        // Compact mode: over messages only the lightning goes and the ring stays; the bell alone leaves whole.
+        val v = bubbles?.findViewWithTag<View>(if (Settings.compact(context)) LONE else RING)
+        if (v == null || !v.isAttachedToWindow || flying) { charged = false; refreshBubbles(null); return }
+        v.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(320)
+            .withEndAction { charged = false; refreshBubbles(null) }.start()
+    }
+
+    /** The battery's ring over the bell, under the small number (which must stay the last child). */
+    private fun ringOn(face: FrameLayout, beat: Boolean) {
+        val ring = BatteryRing(context, battery.level.coerceAtLeast(0), battery.step > 0, charged, look.px(84) / 84f).apply {
+            tag = RING
+            contentDescription = "Batería del teléfono: ${battery.level} %"
+        }
+        val side = look.px(BatteryRing.BOX)
+        val out = -(side - look.px(64)) / 2
+        val lp = FrameLayout.LayoutParams(side, side, Gravity.CENTER).apply { setMargins(out, out, out, out) }
+        face.addView(ring, face.childCount - 1, lp)
+        // Only around the bell: open, the bubble is the person's.
+        ring.alpha = face.findViewWithTag<View>(BELL)?.alpha ?: 1f
+        if (beat) ring.pulse()
+    }
+
+    /**
+     * Compact mode without conversations: the bell comes out only for the low battery. A touch opens it for 5 seconds
+     * with what is wrong and how much is left; the bell and its ring stay. Built like [bubble], so [shape] opens it.
+     */
+    private fun loneBell(beat: Boolean): View {
+        val row = row(Gravity.CENTER_VERTICAL).apply {
+            tag = LONE
+            clipChildren = false
+            clipToPadding = false
+            background = FloatShadow(look.ringed(look.glass, 42),
+                android.graphics.Color.argb(if (look.dark) 245 else 170, 0, 0, 0), look.px(22).toFloat(), look.px(12).toFloat())
+            contentDescription = "Batería del teléfono: ${battery.level} %"
+        }
+        val face = FrameLayout(context).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84), Gravity.CENTER).apply {
+                setMargins(-look.px(10), -look.px(10), -look.px(10), -look.px(10))
+            })
+            // Where [shape] looks for the small number: here there is none.
+            addView(View(context).apply { visibility = View.GONE })
+        }
+        row.addView(face, LinearLayout.LayoutParams(look.px(64), look.px(64)))
+        ringOn(face, beat)
+        val words = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // The ring sticks out of the bell.
+            setPadding(look.px(14), 0, 0, 0)
+        }
+        words.addView(text(if (charged) "Cargando" else "Batería baja", 24f, look.ink, bold = true).apply { isSingleLine = true })
+        words.addView(text("Teléfono: ${battery.level} %", 19f, if (charged) look.soft else look.missed, bold = true).apply { isSingleLine = true })
+        row.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Nor is there a big number.
+        row.addView(View(context).apply { visibility = View.GONE }, LinearLayout.LayoutParams(0, 0))
+        rowOf[LONE] = row
+        shape(row, folded = unfolded[LONE] == null, animated = false)
+        drag(row) {
+            val open = unfolded.remove(LONE)
+            if (open == null) { unfold(LONE, row); foldLater(LONE, row) }
+            else { main.removeCallbacks(open); fold(row, animated = true) }
+        }
+        return row
+    }
+
+    /** Normal mode: a small glass capsule, not a bubble: a battery and its number. A touch hides it until the next step. */
+    private fun capsule(): View {
+        val full = !charged && battery.step == 3
+        val color = if (charged) Look.GREEN else Look.RED
+        val ink = if (full) Look.ON_RED else look.ink
+        val cap = row(Gravity.CENTER_VERTICAL).apply {
+            tag = RING
+            background = FloatShadow(look.round(if (full) Look.RED else look.glass, 16).apply { setStroke(look.ringWidth, color) },
+                android.graphics.Color.argb(if (look.dark) 245 else 170, 0, 0, 0), look.px(16).toFloat(), look.px(9).toFloat())
+            setPadding(look.px(14), 0, look.px(18), 0)
+            contentDescription = "Batería del teléfono: ${battery.level} %"
+        }
+        cap.addView(BatteryIcon(context, battery.level.coerceAtLeast(0), charged, ink, if (full) Look.ON_RED else color),
+            LinearLayout.LayoutParams(look.px(if (charged) 24 else 40), look.px(if (charged) 24 else 20)))
+        cap.addView(text("${battery.level} %", 23f, ink, bold = true).apply { includeFontPadding = false; isSingleLine = true },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = look.px(10) })
+        drag(cap) { hideBattery(cap) }
+        return cap
+    }
+
+    private fun hideBattery(v: View) {
+        if (charged) return
+        battery.hide()
+        v.animate().cancel()
+        v.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(220).withEndAction { refreshBubbles(null) }.start()
+    }
+
+    private fun slideIn(v: View) {
+        v.translationX = look.px(if (Settings.bubblesLeft(context)) -160 else 160).toFloat()
+        v.scaleX = 0.6f; v.scaleY = 0.6f
+        v.alpha = 0f
+        v.animate().translationX(0f).scaleX(1f).scaleY(1f).alpha(1f)
+            .setDuration(600).setInterpolator(OvershootInterpolator(1.4f)).start()
+    }
+
+    private fun pulseTimes(v: View, big: Float, times: Int, delay: Long) {
+        ObjectAnimator.ofPropertyValuesHolder(v,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, big, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, big, 1f)).apply {
+            duration = 900
+            startDelay = delay
+            repeatCount = times
+            start()
+        }
+    }
+
+    // ---------------------------------------------------------------- calling back
+
+    /** The missed call about to be returned, while it can still be cancelled, and since when. */
+    private var calling: String? = null
+    private var callingSince = 0L
+    private val placeCall = Runnable {
+        val key = calling ?: return@Runnable
+        calling = null
+        unfolded.remove(key)?.let { main.removeCallbacks(it) }
+        val n = Inbox.get(key)
+        when {
+            // Answered or called back on the phone meanwhile.
+            n == null -> refreshBubbles(null)
+            RadioService.phone == null -> {
+                queue.add(Turn("", whole = false, words = "El teléfono no está conectado."))
+                next()
+                refreshBubbles(null)
+            }
+            else -> {
+                send(Protocol.message(Protocol.CALL) { put("key", key) })
+                Settings.ignore(context, n)
+                Inbox.remove(key)
+            }
+        }
+    }
+
+    /** The green button: three seconds to cancel, in the bubble itself, then the phone calls. */
+    private fun callBack(key: String) {
+        if (calling != null) return
+        // Nothing of ours talks over the call.
+        settling.remove(key)?.let { main.removeCallbacks(it) }
+        queue.removeAll { it.key == key }
+        later.remove(key)
+        speaker.stop()
+        calling = key
+        callingSince = android.os.SystemClock.uptimeMillis()
+        // It stays open until it calls (or is cancelled).
+        unfolded.put(key, Runnable {})?.let { main.removeCallbacks(it) }
+        main.postDelayed(placeCall, CALL_MS)
+        if (panel != null) closePanel() else refreshBubbles(null)
+    }
+
+    private fun cancelCall() {
+        val key = calling ?: return
+        main.removeCallbacks(placeCall)
+        calling = null
+        refreshBubbles(null)
+        rowOf[key]?.let { foldLater(key, it) }
+        next()
+    }
+
+    /** The round button at the end of a missed call's bubble: green to call back, or the X while it can be cancelled. */
+    private fun callButton(n: Notice): View {
+        val cancel = n.key == calling
+        return FrameLayout(context).apply {
+            background = look.oval(if (cancel) Look.RED else Look.GREEN)
+            minimumWidth = look.px(64)
+            minimumHeight = look.px(64)
+            contentDescription = if (cancel) "Cancelar la llamada" else "Devolver la llamada a ${n.title}"
+            addView(icon(if (cancel) R.drawable.ic_close_bold else R.drawable.ic_call, if (cancel) Look.ON_RED else Look.ON_GREEN, 32, null),
+                FrameLayout.LayoutParams(look.px(32), look.px(32), Gravity.CENTER))
+            if (cancel) addView(CountRing(context, callingSince, CALL_MS, look.px(4).toFloat()), FrameLayout.LayoutParams(look.px(64), look.px(64), Gravity.CENTER))
+            setOnClickListener { pressed(this); if (cancel) cancelCall() else callBack(n.key) }
+        }
     }
 
     /**
@@ -402,6 +668,16 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             ellipsize = TextUtils.TruncateAt.END
         })
         words.addView(text("${appLine(n)} · ${ago(n.time)}", 16f, look.soft))
+        if (n.missed) {
+            val calls = Inbox.count(n.key)
+            if (n.key == calling) {
+                (words.getChildAt(0) as TextView).text = if (n.title.any { it.isLetter() }) "Llamando a ${n.title.substringBefore(' ')}…" else "Llamando…"
+                (words.getChildAt(1) as TextView).text = "Toque la X para cancelar"
+            } else (words.getChildAt(1) as TextView).apply {
+                text = (if (calls > 1) "$calls llamadas perdidas" else "Llamada perdida") + " · ${ago(n.time)}"
+                setTextColor(look.missed)
+            }
+        }
         row.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = look.px(14)
             marginEnd = look.px(14)
@@ -412,7 +688,10 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             minWidth = look.px(40)
             setPadding(look.px(8), 0, look.px(8), 0)
         }
-        row.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(40)))
+        // A missed call has its green button there instead of the number.
+        val callable = n.missed && n.canCall
+        if (callable) row.addView(callButton(n), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(64)))
+        else row.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(40)))
         // The small number on the ball's photo, for when the bubble is folded.
         val mini = text(count.toString(), 15f, Look.ON_ORANGE, bold = true).apply {
             gravity = Gravity.CENTER
@@ -429,7 +708,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             topMargin = -look.px(6)
         })
         // One message only: no number, it isn't needed. Compact: the big number is never shown, only the small one.
-        if (count < 2) { badge.visibility = View.GONE; mini.visibility = View.GONE }
+        if (count < 2 || (n.missed && !compact)) { badge.visibility = View.GONE; mini.visibility = View.GONE }
         if (compact) { badge.visibility = View.GONE; row.tag = COMPACT }
         if (compact) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f }
         if (unfolded[n.key] == null) fold(row, animated = false)
@@ -563,11 +842,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             words.alpha = (k * 1.6f - 0.6f).coerceIn(0f, 1f)
             badge.alpha = k
             // Compact: the bell shows only folded, and then the photo and its marks (app, briefcase) are hidden under
-            // it; the small number stays on the photo, open or folded.
+            // it; the small number stays on the photo, open or folded. The bell alone (low battery) is always the bell.
             val face = row.getChildAt(0) as ViewGroup
-            face.findViewWithTag<View>(BELL)?.let { bell ->
+            if (row.tag != LONE) face.findViewWithTag<View>(BELL)?.let { bell ->
                 bell.alpha = 1 - k
-                for (i in 0 until face.childCount) face.getChildAt(i).let { if (it !== bell && it !== mini) it.alpha = k }
+                for (i in 0 until face.childCount) face.getChildAt(i).let {
+                    if (it.tag == RING) it.alpha = (1 - k).coerceAtLeast(0f) else if (it !== bell && it !== mini) it.alpha = k
+                }
             }
             if (row.tag == COMPACT) { mini.alpha = 1f; mini.scaleX = 1f; mini.scaleY = 1f } else {
                 mini.alpha = 1 - k
@@ -1081,6 +1362,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     fun openPanel(key: String) {
         if (!allowed()) return
+        // Its X would no longer be in sight: the call isn't made.
+        cancelCall()
         // Compact mode: leaving the window always comes back to the bell alone.
         spread = false
         createPanel()
@@ -1090,6 +1373,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     /** «+6»: the window with every conversation, to choose one. */
     fun openAll() {
         if (!allowed()) return
+        cancelCall()
         // Compact mode: leaving the window always comes back to the bell alone.
         spread = false
         createPanel()
@@ -1248,7 +1532,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val dm = context.resources.displayMetrics
         val label = look.px(28)
         val room = (c.height.takeIf { it > 0 } ?: (dm.heightPixels - look.px(120))) - look.px(20)
-        val count = (if (n.canReply) 3 else 1) + 1 + (if (n.canRead) 1 else 0)
+        // A missed call has nothing to read or answer: calling back takes the place of those buttons.
+        val count = (if (n.missed) (if (n.canCall) 1 else 0) else if (n.canReply) 3 else 1) + 1 + (if (n.canRead) 1 else 0)
         // As big as they fit, keeping a gap under each label like the one above it, so a label never touches
         // the next button.
         val gap = look.px(10)
@@ -1265,12 +1550,18 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             v.translationX = -look.px(24).toFloat()
             v.animate().alpha(1f).translationX(0f).setStartDelay(i * 60L).setDuration(300).start()
         }
+        if (n.missed) {
+            speaker.onSpeaking = {}
+            speaker.onSound = {}
+            if (n.canCall) place(action(R.drawable.ic_call, "Llamar", Look.GREEN, Look.ON_GREEN, size = size) { callBack(key) }, 0)
+        } else {
         val listen = action(R.drawable.ic_speaker, "Voz alta", Look.ORANGE, Look.ON_ORANGE, size = size) {
             if (chain.isNotEmpty() || speaker.speaking) { stopChain(); speaker.stop(); next() } else readFromHere()
         }
         place(listen, 0)
         speaker.onSpeaking = { on -> beat(listen.getChildAt(0), on || chain.isNotEmpty()) }
         speaker.onSound = { sounding(listen.getChildAt(0)) }
+        }
         if (n.canReply) {
             place(action(R.drawable.ic_mic, "Responder", Look.BLUE, Look.ON_BLUE, size = size) { showReply(key) }, 1)
             place(action(R.drawable.ic_smile, "Rápidas", look.chip, look.ink, accent = Look.ORANGE, size = size) { showQuick(key) }, 2)
@@ -1963,7 +2254,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     // ---------------------------------------------------------------- what sounds, one after the other
 
     /** One thing to say or play: the whole message ([whole], its audio if it brought one) or just who sent it. */
-    private class Turn(val key: String, val whole: Boolean)
+    private class Turn(val key: String, val whole: Boolean, /** Something of LetMeKnow's own to say, of no message. */ val words: String? = null)
 
     /** What waits to sound, in order; nothing starts while something else sounds. */
     private val queue = ArrayDeque<Turn>()
@@ -2023,9 +2314,11 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /** Starts the next thing in line, if nothing is sounding. */
     private fun next() {
-        if (busy()) return
+        // About to call someone: nothing talks meanwhile.
+        if (busy() || calling != null) return
         while (true) {
             val t = queue.removeFirstOrNull() ?: return
+            if (t.words != null) { speaker.say(t.words, if (Settings.femaleVoice(context)) CloudVoice.FEMALE else CloudVoice.MALE); return }
             val n = Inbox.get(t.key) ?: continue
             if (t.whole && panel != null && openKey != t.key) { later.add(t.key); continue }
             if (!t.whole) { speaker.announce(n, if (Settings.announceCount(context)) Inbox.count(n.key) else 0); return }
@@ -2737,6 +3030,24 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             }
         }
         frame.addView(face, FrameLayout.LayoutParams(size, size))
+        if (n.missed) {
+            // Without a name there is no initial worth showing.
+            if (n.photo == null && n.title.none { it.isLetter() }) {
+                (face as TextView).text = ""
+                frame.addView(icon(R.drawable.ic_call, android.graphics.Color.WHITE, (sizeDp * 0.45f).toInt(), null),
+                    FrameLayout.LayoutParams(look.px(sizeDp * 0.45f), look.px(sizeDp * 0.45f), Gravity.CENTER))
+            }
+            val b = look.px(sizeDp * 0.46f)
+            val mark = ImageView(context).apply {
+                setImageResource(R.drawable.ic_call_missed)
+                setColorFilter(Look.ON_RED, PorterDuff.Mode.SRC_IN)
+                background = look.oval(Look.RED)
+                val p = (b * 0.2f).toInt()
+                setPadding(p, p, p, p)
+                contentDescription = "Llamada perdida"
+            }
+            frame.addView(mark, FrameLayout.LayoutParams(b, b, Gravity.END or Gravity.BOTTOM))
+        }
         n.icon?.let { bmp ->
             val b = look.px(sizeDp * 0.42f)
             val badge = ImageView(context).apply {

@@ -27,6 +27,8 @@ class Look(context: Context) {
     val soft = if (dark) Color.rgb(169, 177, 189) else Color.rgb(77, 85, 98)
     val faint = if (dark) Color.rgb(138, 147, 161) else Color.rgb(95, 103, 116)
     val off = if (dark) Color.argb(56, 255, 255, 255) else Color.argb(51, 16, 24, 40)
+    /** «Llamada perdida», red enough to read on the glass. */
+    val missed = if (dark) Color.rgb(255, 154, 142) else Color.rgb(179, 38, 26)
     val strong = if (dark) Color.rgb(242, 244, 247) else Color.rgb(18, 21, 26)
     val strongInk = if (dark) Color.rgb(14, 16, 20) else Color.WHITE
     val solidBack = if (dark) Color.rgb(26, 30, 37) else Color.WHITE
@@ -57,6 +59,7 @@ class Look(context: Context) {
         val GREEN = Color.rgb(43, 191, 106)
         val ON_GREEN = Color.rgb(4, 33, 15)
         val RED = Color.rgb(240, 89, 74)
+        val ON_RED = Color.rgb(36, 3, 0)
         val PURPLE = Color.rgb(180, 140, 255)
         /** The phone's work profile. */
         val WORK = Color.rgb(142, 107, 232)

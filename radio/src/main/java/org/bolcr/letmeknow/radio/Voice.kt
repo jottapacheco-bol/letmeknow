@@ -83,7 +83,7 @@ class Speaker(context: Context) {
         return t
     }
 
-    fun read(n: Notice) = say(words(n), if (Settings.female(app, n)) CloudVoice.FEMALE else CloudVoice.MALE)
+    fun read(n: Notice) = if (n.missed) announce(n) else say(words(n), if (Settings.female(app, n)) CloudVoice.FEMALE else CloudVoice.MALE)
 
     fun say(text: String, voice: String = CloudVoice.MALE) {
         stop()
@@ -193,6 +193,14 @@ class Speaker(context: Context) {
 
     /** "Notificación nueva de …": only who (and, with [count], how many are unread), when it is not read whole now. */
     fun announce(n: Notice, count: Int = 0) {
+        if (n.missed) {
+            val calls = Inbox.count(n.key)
+            // A number said digit by digit helps nobody while driving.
+            val who = if (n.title.any { it.isLetter() }) n.title else "un número desconocido"
+            say(if (calls > 1) "$calls llamadas perdidas de $who." else "Llamada perdida de $who.",
+                if (Settings.female(app, n)) CloudVoice.FEMALE else CloudVoice.MALE)
+            return
+        }
         // Only from two on: with one, the announcement already says it all.
         val many = if (count > 1) " Tiene $count mensajes sin leer." else ""
         say("Notificación nueva de ${n.title.ifBlank { n.app }}.$many", if (Settings.female(app, n)) CloudVoice.FEMALE else CloudVoice.MALE)

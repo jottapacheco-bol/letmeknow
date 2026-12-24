@@ -13,8 +13,15 @@
     <!-- Stays awake (a quiet notification), so the radio finds the phone as soon as the car starts. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Missed calls on the radio: the phone's call log, the caller's name, and calling back from the radio. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
     <!-- After restarting the phone, ready without opening LetMeKnow. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- A tablet without calls can install it too. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- The list of apps to choose from, their names and icons. -->
     <queries>

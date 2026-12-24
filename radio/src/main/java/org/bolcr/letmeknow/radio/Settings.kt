@@ -88,6 +88,13 @@ object Settings {
         changed()
     }
 
+    /** The phone's battery on the radio: the bell's ring, the low battery's capsule and what the voice says of it. */
+    fun battery(c: Context): Boolean = prefs(c).getBoolean("battery", true)
+    fun setBattery(c: Context, v: Boolean) {
+        prefs(c).edit().putBoolean("battery", v).apply()
+        changed()
+    }
+
     /** Compact mode: the conversations come out above the bell instead of below it. */
     fun spreadUp(c: Context): Boolean = prefs(c).getBoolean("spreadUp", false)
     fun setSpreadUp(c: Context, v: Boolean) = prefs(c).edit().putBoolean("spreadUp", v).apply()

@@ -1,5 +1,12 @@
 # LetMeKnow del teléfono
 
+## 1.1.1
+
+- Le dice al radio cuánta batería tiene el teléfono y si está cargando.
+- Manda al radio las llamadas perdidas, sacadas del registro de llamadas del teléfono (no depende de la aplicación de llamadas). El nombre sale de los contactos o, si no está, de la notificación de Truecaller.
+- El radio puede pedirle devolver la llamada.
+- Paso nuevo en la pantalla: «Llamadas perdidas en el radio», para dar los permisos. Debajo dice de dónde salió el nombre de la última.
+
 ## 1.1.0
 
 - El radio ya baja la música del Bluetooth él solo, así que «Sonar también por el Bluetooth del teléfono…» viene apagado. Queda como respaldo.

@@ -55,9 +55,60 @@ class Listener : NotificationListenerService() {
     private val later = android.os.Handler(android.os.Looper.getMainLooper())
     private var listening = false
 
+    /** The phone's battery, told to the radio when its level changes or the charger is connected or taken away. */
+    private val battery = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) = batteryIs(i)
+    }
+    @Volatile private var batterySaid: String? = null
+
+    private fun batteryIs(i: android.content.Intent) {
+        val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val whole = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || whole <= 0) return
+        val charging = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val said = Protocol.message(Protocol.BATTERY) { put("level", level * 100 / whole).put("charging", charging) }
+        if (said == batterySaid) return
+        batterySaid = said
+        if (Server.radio != null) Server.send(said)
+    }
+
+    /** The missed calls; made again each time Android starts this service. */
+    @Volatile private var calls: Calls? = null
+
+    /** The call log was just allowed on the main screen. */
+    fun callsAllowed() { calls?.start() }
+
+    /** The apps that may show the phone's calls: the chosen one, Truecaller, and the phone's own. */
+    private fun isDialer(pkg: String) = pkg in DIALERS ||
+        pkg == runCatching { getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage }.getOrNull()
+
+    private fun wordsOf(n: Notification): List<String> = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TITLE_BIG,
+        Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT)
+        .mapNotNull { n.extras.getCharSequence(it)?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }.distinct()
+
+    private fun isMissedCall(sbn: StatusBarNotification): Boolean = isDialer(sbn.packageName) &&
+        (sbn.notification.category == "missed_call" || wordsOf(sbn.notification).any { Calls.saysMissed(it) })
+
+    /** The name Truecaller (or the phone's calls app) gives in its notification of the call missed at [time]. */
+    private fun callerName(number: String, time: Long): String? {
+        val all = try { activeNotifications?.toList().orEmpty() } catch (e: Exception) { emptyList() }
+        val tail = number.filter { it.isDigit() }.takeLast(7)
+        val said = all.filter { isMissedCall(it) }
+        // The one that shows this number; or else the one that came with the call, if it shows no other number.
+        val match = said.firstOrNull { s -> tail.length == 7 && digits(s).contains(tail) }
+            ?: said.filter { kotlin.math.abs(it.postTime - time) < 120_000 && digits(it).length < 7 }.singleOrNull()
+            ?: return null
+        return Calls.nameIn(wordsOf(match.notification), label(match.packageName, match.user))
+    }
+
+    private fun digits(sbn: StatusBarNotification) = wordsOf(sbn.notification).joinToString("").filter { it.isDigit() }
+
     override fun onListenerConnected() {
         instance = this
-        Server.snapshot = { current().map { it.toJson() } }
+        val calls = calls ?: Calls(this, ::callerName).also { calls = it }
+        calls.start()
+        Server.snapshot = { (current() + calls.current()).map { it.toJson() } }
+        Server.greeting = { listOfNotNull(batterySaid) }
         Server.onCommand = ::command
         Server.start(this)
         KeepAlive.start(this)
@@ -71,12 +122,21 @@ class Listener : NotificationListenerService() {
                 else registerReceiver(unlocked, filter)
             }
                 .onSuccess { listening = true }
+            // Android answers right away with how the battery is now.
+            runCatching {
+                val charge = android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(battery, charge, android.content.Context.RECEIVER_EXPORTED)
+                else registerReceiver(battery, charge)
+            }.getOrNull()?.let { batteryIs(it) }
         }
     }
 
     override fun onDestroy() {
         later.removeCallbacksAndMessages(null)
         if (listening) runCatching { unregisterReceiver(unlocked) }
+        runCatching { unregisterReceiver(battery) }
+        calls?.stop()
+        calls = null
         listening = false
         super.onDestroy()
     }
@@ -91,6 +151,8 @@ class Listener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // No radio: nothing is prepared. When it connects it gets everything shown at that moment.
         if (Server.radio == null) return
+        // Its name for the caller may come a little after the call log has the call.
+        if (isMissedCall(sbn)) calls?.recheck()
         val notice = toNotice(sbn) ?: return
         val sig = signature(notice)
         if (sent[sbn.key] == sig) return
@@ -115,6 +177,7 @@ class Listener : NotificationListenerService() {
 
     private fun command(msg: JSONObject) {
         when (msg.optString("t")) {
+            Protocol.CALL -> calls?.call(msg.optString("key"))
             Protocol.OPEN -> open(msg.optString("key"))
             Protocol.REPLY -> reply(msg.optString("key"), msg.optString("text"))
             Protocol.MARK_READ -> markRead(msg.optString("key"))
@@ -127,6 +190,7 @@ class Listener : NotificationListenerService() {
 
     /** Does what touching the notification on the phone does: usually opens the chat in WhatsApp. */
     private fun open(key: String) {
+        if (key.startsWith(Calls.KEY)) { calls?.open(); return }
         val sbn = find(key)
         val intent = sbn?.notification?.contentIntent
         if (intent == null) {
@@ -215,6 +279,8 @@ class Listener : NotificationListenerService() {
         val work = sbn.user != android.os.Process.myUserHandle()
         if (pkg == packageName || !Choices.isOn(this, Choices.id(pkg, work))) return null
         val n = sbn.notification
+        // The missed calls already go from the call log: not twice.
+        if (Calls.allowed(this) && isMissedCall(sbn)) return null
         // WhatsApp also posts a summary of all its chats; ongoing ones are music, navigation, calls in progress.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
         if (sbn.isOngoing) return null
@@ -428,6 +494,10 @@ class Listener : NotificationListenerService() {
     companion object {
         /** How long after the unlock the conversation opens, so the lock screen has finished going away. */
         private const val UNLOCK_WAIT_MS = 400L
+
+        /** Apps that show the phone's calls: Truecaller, Samsung's, Google's and Android's own. */
+        private val DIALERS = setOf("com.truecaller", "com.samsung.android.dialer", "com.samsung.android.incallui",
+            "com.google.android.dialer", "com.android.server.telecom", "com.android.phone")
 
         /** The last unlock and what was done with it (empty until the first one). */
         @Volatile var lastUnlock = ""

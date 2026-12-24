@@ -23,6 +23,8 @@ import java.io.ByteArrayOutputStream
  * `key` empty when none); when the phone is unlocked with one shown, the phone opens it and says `opened`.
  * Version 9: the radio sends what it says aloud (`play`, `audio` base64 and `type`) and `hush` when it stops; the
  * phone plays it too while it sounds through Bluetooth, since the car mutes the radio's own sound in its Bluetooth app.
+ * Version 10: the phone says its battery (`battery`, `level` 0 to 100 and `charging`) after `all` and when it changes,
+ * and its missed calls come as notifications with `missed` (and `cancall`); the radio asks `call` to call one back.
  */
 object Protocol {
     /** The phone listens here. */
@@ -30,7 +32,7 @@ object Protocol {
     /** How the phone is announced on the network (NSD / mDNS). */
     const val SERVICE_TYPE = "_letmeknow._tcp."
     const val SERVICE_NAME = "LetMeKnow"
-    const val VERSION = 9
+    const val VERSION = 10
 
     /** The radio pings this often, and gives up on a connection that said nothing for [SILENT_MS]. */
     const val PING_MS = 10_000L
@@ -52,6 +54,10 @@ object Protocol {
     const val PLAY = "play"
     /** Radio to phone: stop what [PLAY] started (version 9). */
     const val HUSH = "hush"
+    /** Phone to radio: its battery, `level` (0 to 100) and `charging` (version 10). */
+    const val BATTERY = "battery"
+    /** Radio to phone: call back the missed call `key` (version 10). */
+    const val CALL = "call"
     const val PING = "ping"
     const val PONG = "pong"
 
@@ -99,6 +105,10 @@ data class Notice(
     val chat: String = "",
     /** The app lets mark it as read from the notification (WhatsApp's "Marcar como leído"; version 6). */
     val canRead: Boolean = false,
+    /** Missed calls of one person, one line each (version 10). */
+    val missed: Boolean = false,
+    /** The phone can call that person back: the number isn't hidden and it is allowed (version 10). */
+    val canCall: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("key", key)
@@ -119,6 +129,8 @@ data class Notice(
             if (newest > 0) put("newest", newest)
             if (chat.isNotEmpty()) put("chat", chat)
             if (canRead) put("read", true)
+            if (missed) put("missed", true)
+            if (canCall) put("cancall", true)
             if (length.isNotEmpty()) put("length", length)
             audio?.let { put("audio", Base64.encodeToString(it, Base64.NO_WRAP)).put("audioType", audioType) }
         }
@@ -152,6 +164,8 @@ data class Notice(
                 newest = o.optLong("newest"),
                 chat = o.optString("chat"),
                 canRead = o.optBoolean("read"),
+                missed = o.optBoolean("missed"),
+                canCall = o.optBoolean("cancall"),
             )
         }
     }

@@ -40,6 +40,9 @@ object Server {
     /** Everything shown now, sent when the radio connects. Set by [Listener]. */
     @Volatile var snapshot: () -> List<JSONObject> = { emptyList() }
 
+    /** What else a radio that just connected is told, after [snapshot]. Set by [Listener]. */
+    @Volatile var greeting: () -> List<String> = { emptyList() }
+
     /** What the radio asks for, run on the main thread. Set by [Listener]. */
     @Volatile var onCommand: (JSONObject) -> Unit = {}
 
@@ -115,6 +118,7 @@ object Server {
                         val all = org.json.JSONArray()
                         snapshot().forEach { all.put(it) }
                         send(Protocol.message(Protocol.ALL) { put("list", all) })
+                        greeting().forEach { send(it) }
                         app?.let { tone(it) }?.let { (bytes, name) ->
                             send(Protocol.message(Protocol.TONE) {
                                 put("sound", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)).put("name", name)

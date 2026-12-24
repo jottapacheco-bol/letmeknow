@@ -1,5 +1,30 @@
 # LetMeKnow del radio
 
+## 1.1.31
+
+- Modo compacto: sin mensajes y con la batería del teléfono baja, tocar la campana ya no la esconde: se abre 5 segundos con «Batería baja» y el porcentaje. Otro toque la cierra antes.
+
+## 1.1.30
+
+- Modo compacto: sin mensajes, la campana ya no se queda en pantalla; sale solo si la batería del teléfono está baja, y un toque la esconde hasta que baje al siguiente aviso (10 % y 5 %). Con mensajes, el aro sigue siempre.
+
+## 1.1.29
+
+- Al terminar de hablar, LetMeKnow ya no devuelve Google Maps como app de navegación (Maps la toma solo cuando se abre), para que Maps no se abra al encender el radio.
+
+## 1.1.28
+
+- Modo compacto: el aro de la campana muestra siempre la batería del teléfono, también sin mensajes. Verde si no está baja; al 20 % o menos, rojo y con la pilita. Un toque ya no lo esconde.
+- Ajustes: «Batería del teléfono» enciende o apaga el aro, la cápsula y lo que dice la voz de la batería.
+- Modo compacto: al devolver una llamada, la burbuja muestra la foto de la persona y no la campana.
+
+## 1.1.27
+
+- Batería baja del teléfono (20 % o menos, sin cargar), que no es una burbuja. En el modo compacto, el borde de la campana es un aro rojo casi vacío con una pilita. En el modo normal, una cápsula con el número encima de las burbujas; un toque la esconde hasta el siguiente aviso.
+- La voz dice la batería al conectarse el teléfono, y otra vez al 10 % y al 5 %. No habla con «Al llegar» en «Nada». Al conectar el cargador, el aviso se pone verde y se va.
+- Llamadas perdidas: una burbuja con el nombre y un botón verde para devolver la llamada, con 3 segundos para cancelar. En su ventana están «Llamar» e «Ignorar».
+- Necesita LetMeKnow del teléfono 1.1.1.
+
 ## 1.1.26
 
 - Ajustes: se quitó «Dirección del teléfono». El radio siempre encuentra el teléfono solo.
