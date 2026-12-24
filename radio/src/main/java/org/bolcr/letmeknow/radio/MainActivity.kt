@@ -305,7 +305,7 @@ class MainActivity : Activity() {
         col.addView(card(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(switchRow(R.drawable.ic_battery, "Batería del teléfono", Settings.battery(this@MainActivity)) { Settings.setBattery(this@MainActivity, it) })
-            addView(text("En el modo compacto, el aro de la campana muestra la batería: verde, o rojo con una pilita al 20 % o menos. Sin mensajes, la campana sale solo si está baja. En el modo normal sale una cápsula, solo cuando está baja. La voz avisa cuando está baja.", 16f, look.soft, false))
+            addView(text("En el modo compacto, el aro de la campana muestra la batería: verde, o rojo con una pilita al 20 % o menos. Sin mensajes, la campana sale solo si está baja, y al tocarla dice cuánto queda. En el modo normal sale una cápsula, solo cuando está baja. La voz avisa cuando está baja.", 16f, look.soft, false))
         }), spaced())
 
         // When dragging the bubbles, how far behind each one follows the one next to it.

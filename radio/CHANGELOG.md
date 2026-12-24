@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.31
+
+- Modo compacto: sin mensajes y con la batería del teléfono baja, tocar la campana ya no la esconde: se abre 5 segundos con «Batería baja» y el porcentaje. Otro toque la cierra antes.
+
 ## 1.1.30
 
 - Modo compacto: sin mensajes, la campana ya no se queda en pantalla; sale solo si la batería del teléfono está baja, y un toque la esconde hasta que baje al siguiente aviso (10 % y 5 %). Con mensajes, el aro sigue siempre.

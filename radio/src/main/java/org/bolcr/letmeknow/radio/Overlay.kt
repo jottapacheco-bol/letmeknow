@@ -200,7 +200,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             spread = false
             dropFan()
             val lone = loneBell(beat)
-            root.addView(lone, LinearLayout.LayoutParams(look.px(84), look.px(84)))
+            root.addView(lone, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.px(84)))
             if (!bellShown) slideIn(lone)
             return
         }
@@ -210,7 +210,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (compact) {
             val newest = notices.first()
             val bell = bubble(newest, notices.size)
-            if (power) ringOn((bell as ViewGroup).getChildAt(0) as FrameLayout, beat, under = true)
+            if (power) ringOn((bell as ViewGroup).getChildAt(0) as FrameLayout, beat)
             if (spread) fold(bell as ViewGroup, animated = false)
             else {
                 rowOf[newest.key] = bell
@@ -295,36 +295,63 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             .withEndAction { charged = false; refreshBubbles(null) }.start()
     }
 
-    /** The battery's ring over a bell; [under] the small number (which must stay the last child). */
-    private fun ringOn(face: FrameLayout, beat: Boolean, under: Boolean) {
+    /** The battery's ring over the bell, under the small number (which must stay the last child). */
+    private fun ringOn(face: FrameLayout, beat: Boolean) {
         val ring = BatteryRing(context, battery.level.coerceAtLeast(0), battery.step > 0, charged, look.px(84) / 84f).apply {
             tag = RING
             contentDescription = "Batería del teléfono: ${battery.level} %"
         }
         val side = look.px(BatteryRing.BOX)
-        val out = -(side - look.px(if (under) 64 else 84)) / 2
+        val out = -(side - look.px(64)) / 2
         val lp = FrameLayout.LayoutParams(side, side, Gravity.CENTER).apply { setMargins(out, out, out, out) }
-        if (under) {
-            face.addView(ring, face.childCount - 1, lp)
-            // Only around the bell: open, the bubble is the person's.
-            ring.alpha = face.findViewWithTag<View>(BELL)?.alpha ?: 1f
-        } else face.addView(ring, lp)
+        face.addView(ring, face.childCount - 1, lp)
+        // Only around the bell: open, the bubble is the person's.
+        ring.alpha = face.findViewWithTag<View>(BELL)?.alpha ?: 1f
         if (beat) ring.pulse()
     }
 
-    /** Compact mode without conversations: the bell comes out only for the low battery; a touch puts it away. */
+    /**
+     * Compact mode without conversations: the bell comes out only for the low battery. A touch opens it for 5 seconds
+     * with what is wrong and how much is left; the bell and its ring stay. Built like [bubble], so [shape] opens it.
+     */
     private fun loneBell(beat: Boolean): View {
-        val ball = FrameLayout(context).apply {
+        val row = row(Gravity.CENTER_VERTICAL).apply {
             tag = LONE
             clipChildren = false
             clipToPadding = false
             background = FloatShadow(look.ringed(look.glass, 42),
                 android.graphics.Color.argb(if (look.dark) 245 else 170, 0, 0, 0), look.px(22).toFloat(), look.px(12).toFloat())
-            addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84)))
+            contentDescription = "Batería del teléfono: ${battery.level} %"
         }
-        ringOn(ball, beat, under = false)
-        drag(ball) { hideBattery(ball) }
-        return ball
+        val face = FrameLayout(context).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(bell(), FrameLayout.LayoutParams(look.px(84), look.px(84), Gravity.CENTER).apply {
+                setMargins(-look.px(10), -look.px(10), -look.px(10), -look.px(10))
+            })
+            // Where [shape] looks for the small number: here there is none.
+            addView(View(context).apply { visibility = View.GONE })
+        }
+        row.addView(face, LinearLayout.LayoutParams(look.px(64), look.px(64)))
+        ringOn(face, beat)
+        val words = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // The ring sticks out of the bell.
+            setPadding(look.px(14), 0, 0, 0)
+        }
+        words.addView(text(if (charged) "Cargando" else "Batería baja", 24f, look.ink, bold = true).apply { isSingleLine = true })
+        words.addView(text("Teléfono: ${battery.level} %", 19f, if (charged) look.soft else look.missed, bold = true).apply { isSingleLine = true })
+        row.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Nor is there a big number.
+        row.addView(View(context).apply { visibility = View.GONE }, LinearLayout.LayoutParams(0, 0))
+        rowOf[LONE] = row
+        shape(row, folded = unfolded[LONE] == null, animated = false)
+        drag(row) {
+            val open = unfolded.remove(LONE)
+            if (open == null) { unfold(LONE, row); foldLater(LONE, row) }
+            else { main.removeCallbacks(open); fold(row, animated = true) }
+        }
+        return row
     }
 
     /** Normal mode: a small glass capsule, not a bubble: a battery and its number. A touch hides it until the next step. */
@@ -815,9 +842,9 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
             words.alpha = (k * 1.6f - 0.6f).coerceIn(0f, 1f)
             badge.alpha = k
             // Compact: the bell shows only folded, and then the photo and its marks (app, briefcase) are hidden under
-            // it; the small number stays on the photo, open or folded.
+            // it; the small number stays on the photo, open or folded. The bell alone (low battery) is always the bell.
             val face = row.getChildAt(0) as ViewGroup
-            face.findViewWithTag<View>(BELL)?.let { bell ->
+            if (row.tag != LONE) face.findViewWithTag<View>(BELL)?.let { bell ->
                 bell.alpha = 1 - k
                 for (i in 0 until face.childCount) face.getChildAt(i).let {
                     if (it.tag == RING) it.alpha = (1 - k).coerceAtLeast(0f) else if (it !== bell && it !== mini) it.alpha = k
