@@ -2246,7 +2246,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
     }
 
     private var player: android.media.MediaPlayer? = null
-    private var progress: ValueAnimator? = null
+    /** Moves the audio row's line and time while it plays; only the current one keeps going. */
+    private var progress: Runnable? = null
 
     /** The audio of the last message that brought one, already loaded so it starts at the touch. */
     private var ready: Pair<String, android.media.MediaPlayer>? = null
@@ -2410,7 +2411,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
 
     /** Stops the audio; the player stays loaded for that message, so opening it again starts at once too. */
     private fun stopAudio() {
-        progress?.cancel()
+        progress?.let { main.removeCallbacks(it) }
         progress = null
         val mp = player ?: return
         player = null
@@ -2462,17 +2463,24 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         playerKey = audioId(n)
         player = mp
         val total = mp.duration.toLong().coerceAtLeast(1)
-        time.text = clock(total)
-        val fill = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = total
-            interpolator = android.view.animation.LinearInterpolator()
-            addUpdateListener {
-                val k = it.animatedValue as Float
-                line.scaleX = k
-                time.text = clock((total * (1 - k)).toLong() + 999)
+        // Always from where the player really is, never from an animation: Android's animation speed setting can
+        // make animations run faster than real seconds, and then the line and the time end before the audio.
+        fun show(at: Long) {
+            val done = at.coerceIn(0, total)
+            line.scaleX = done.toFloat() / total
+            val left = clock(total - done + 999)
+            if (time.text.toString() != left) time.text = left
+        }
+        show(0)
+        val follow = object : Runnable {
+            override fun run() {
+                if (progress !== this || player !== mp) return
+                val on = runCatching { show(mp.currentPosition.toLong()); mp.isPlaying }.getOrDefault(false)
+                if (on) main.postDelayed(this, 50)
             }
         }
-        progress = fill
+        progress = follow
+        fun startFollowing() { main.removeCallbacks(follow); follow.run() }
         fun playing(on: Boolean) {
             button.setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
             button.contentDescription = if (on) "Pausa" else "Oír el audio"
@@ -2480,9 +2488,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         }
         mp.setOnCompletionListener {
             playing(false)
-            fill.cancel()
-            line.scaleX = 0f
-            time.text = clock(total)
+            main.removeCallbacks(follow)
+            show(0)
             it.seekTo(0)
             // Played while reading aloud: the reading goes on with the next message.
             if (!readNext()) next()
@@ -2490,14 +2497,13 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         if (startRow == n.key) { startRow = null; button.post { if (!mp.isPlaying) button.performClick() } }
         // Already playing by itself ("leer solo"): the line and the button pick it up where it is.
         if (mp.isPlaying) {
-            fill.start()
-            fill.currentPlayTime = mp.currentPosition.toLong()
+            startFollowing()
             playing(true)
         }
         button.setOnClickListener {
             if (player !== mp) return@setOnClickListener
             if (mp.isPlaying) {
-                mp.pause(); fill.pause(); playing(false)
+                mp.pause(); main.removeCallbacks(follow); playing(false)
                 hush()
             } else {
                 speaker.stop()
@@ -2508,7 +2514,7 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
                 FmWidget.whenReady {
                     if (player !== mp) return@whenReady
                     runCatching { mp.start() }
-                    if (fill.isPaused) fill.resume() else fill.start()
+                    startFollowing()
                 }
             }
         }
