@@ -1,5 +1,9 @@
 # LetMeKnow del radio
 
+## 1.1.32
+
+- Al reproducir un audio, la barra y el tiempo que falta siguen al audio de verdad, en segundos reales, y terminan junto con él.
+
 ## 1.1.31
 
 - Modo compacto: sin mensajes y con la batería del teléfono baja, tocar la campana ya no la esconde: se abre 5 segundos con «Batería baja» y el porcentaje. Otro toque la cierra antes.
