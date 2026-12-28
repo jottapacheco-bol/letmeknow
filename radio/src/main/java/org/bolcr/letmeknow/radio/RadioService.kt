@@ -67,7 +67,14 @@ class RadioService : Service() {
                 Settings.hearAll(this, shown)
                 Inbox.replace(shown) { Settings.ignoredTime(it) }
             }
-            Protocol.BATTERY -> overlay.phoneBattery(msg.optInt("level", -1), msg.optBoolean("charging"))
+            Protocol.BATTERY -> {
+                val level = msg.optInt("level", -1)
+                val charging = msg.optBoolean("charging")
+                val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale("es")).format(java.util.Date())
+                batterySaid = "$level %, ${if (charging) "cargando" else "sin cargar"} ($time)"
+                overlay.phoneBattery(level, charging)
+                watchers.toList().forEach { it() }
+            }
             Protocol.UNLOCKED -> overlay.phoneUnlocked()
             Protocol.POST -> msg.optJSONObject("n")?.let { runCatching { Notice.fromJson(it) }.getOrNull() }?.let {
                 if (Settings.ignored(it)) Inbox.remove(it.key) else Inbox.put(it, Settings.fresh(this, it), Settings.ignoredTime(it))
@@ -115,6 +122,9 @@ class RadioService : Service() {
             private set
         /** The phone's address while connected, for the radio's screen. */
         @Volatile var phone: String? = null
+            private set
+        /** The last thing the phone said of its battery, and when, for the radio's screen. Null if it hasn't. */
+        @Volatile var batterySaid: String? = null
             private set
         val watchers = LinkedHashSet<() -> Unit>()
 

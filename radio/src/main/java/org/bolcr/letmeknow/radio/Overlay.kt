@@ -281,8 +281,8 @@ class Overlay(private val context: Context, private val send: (String) -> Unit) 
         val wasCharging = battery.charging
         val change = battery.update(level, charging)
         val compact = Settings.compact(context)
-        // Seen being connected, not just found already charging when the phone arrives.
-        val plugged = charging && !wasCharging && before >= 0
+        // Also when the phone arrives already charging: in the car it is often plugged in before the radio finds it.
+        val plugged = charging && !wasCharging
         if (change.charged || (plugged && compact)) {
             charged = true
             main.removeCallbacks(leave)

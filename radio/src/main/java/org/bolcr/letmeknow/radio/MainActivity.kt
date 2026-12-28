@@ -24,7 +24,8 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private lateinit var look: Look
     private lateinit var state: TextView
-    private val refresh: () -> Unit = { runOnUiThread { paintState() } }
+    private lateinit var batterySays: TextView
+    private val refresh: () -> Unit = { runOnUiThread { paintState(); paintBattery() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -305,7 +306,10 @@ class MainActivity : Activity() {
         col.addView(card(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(switchRow(R.drawable.ic_battery, "Batería del teléfono", Settings.battery(this@MainActivity)) { Settings.setBattery(this@MainActivity, it) })
-            addView(text("En el modo compacto, el aro de la campana muestra la batería: verde, o rojo con una pilita al 20 % o menos. Sin mensajes, la campana sale solo si está baja, y al tocarla dice cuánto queda. En el modo normal sale una cápsula, solo cuando está baja. La voz avisa cuando está baja.", 16f, look.soft, false))
+            batterySays = text("", 18f, look.ink, true)
+            addView(batterySays)
+            paintBattery()
+            addView(text("En el modo compacto, el aro de la campana muestra la batería: verde, azul con un rayito mientras carga, o rojo con una pilita al 20 % o menos. Sin mensajes, la campana sale solo si está baja, o 5 segundos al empezar a cargar. En el modo normal sale una cápsula, solo cuando está baja. La voz avisa cuando está baja.", 16f, look.soft, false))
         }), spaced())
 
         // When dragging the bubbles, how far behind each one follows the one next to it.
@@ -436,6 +440,12 @@ class MainActivity : Activity() {
         words.addView(text(sub, 15f, look.soft, false))
         r.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.px(14) })
         return r
+    }
+
+    /** What the phone last said of its battery: tells apart a phone that says nothing from a ring that isn't drawn. */
+    private fun paintBattery() {
+        if (!::batterySays.isInitialized) return
+        batterySays.text = RadioService.batterySaid?.let { "El teléfono dijo: $it" } ?: "El teléfono todavía no ha dicho su batería"
     }
 
     private fun switchRow(res: Int, label: String, on: Boolean, change: (Boolean) -> Unit): View {
