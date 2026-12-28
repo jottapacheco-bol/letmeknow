@@ -1,5 +1,16 @@
 # LetMeKnow del radio
 
+## 1.1.34
+
+- Modo compacto: sin mensajes, la campana también sale 5 segundos con el aro azul si el teléfono ya venía cargando cuando el radio lo encuentra. Antes solo salía si el cargador se conectaba después.
+- Ajustes: debajo de «Batería del teléfono» dice lo último que mandó el teléfono: el porcentaje, si está cargando y a qué hora.
+
+## 1.1.33
+
+- Modo compacto: mientras el teléfono carga, el aro de la campana es azul, con un rayito. La luz sale del rayito, llena la parte cargada y empuja la punta; luego respira 5 segundos y vuelve a llenar. Al 100 % solo respira y sale una batería verde, llena.
+- El aro empieza abajo, en el símbolo, y da la vuelta por la izquierda. Su línea es más delgada (60 % de la de antes), también en verde y en rojo.
+- Modo compacto: sin mensajes, al conectar el cargador la campana sale 5 segundos con el aro azul y se va sola.
+
 ## 1.1.32
 
 - Al reproducir un audio, la barra y el tiempo que falta siguen al audio de verdad, en segundos reales, y terminan junto con él.

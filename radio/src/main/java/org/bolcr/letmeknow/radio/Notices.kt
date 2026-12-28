@@ -8,6 +8,8 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
+import kotlin.math.PI
+import kotlin.math.cos
 
 /**
  * The phone's battery, for the notice that is not a bubble (drawing 25). Compact mode's ring shows it whenever there
@@ -16,7 +18,11 @@ import android.view.View
 class PhoneBattery {
     var level = -1
         private set
-    private var charging = false
+    var charging = false
+        private set
+    /** When the charger was connected (the ring's animation counts from here). */
+    var chargingSince = 0L
+        private set
     /** The last thing that was hidden with a touch: it shows again at the next step down. */
     private var hiddenStep = 0
     private var saidStep = 0
@@ -48,6 +54,7 @@ class PhoneBattery {
     fun update(newLevel: Int, nowCharging: Boolean): Change {
         val wasShown = shown
         level = newLevel
+        if (nowCharging && !charging) chargingSince = SystemClock.uptimeMillis()
         charging = nowCharging
         if (step == 0) {
             hiddenStep = 0
@@ -115,22 +122,33 @@ class BatteryIcon(context: Context, private val level: Int, private val charging
 }
 
 /**
- * Compact mode: the bell's edge is the battery. Low, the ring is red with a small battery at the bottom. It
- * is drawn over the bell, [BOX] wide for a bell of 84; [unit] is one of those in pixels. Not [low], the ring is green
- * and has nothing at the bottom; [charging] shows the lightning there, the moment the charger is connected.
+ * Compact mode: the bell's edge is the battery (drawings 25 and 27). It is drawn over the bell, [BOX] wide for a bell
+ * of 84; [unit] is one of those in pixels. The charge comes out of the symbol at the bottom, goes up the left side and
+ * around back to it. Green with no symbol; [low], red with a small battery; [charging], blue with the lightning, and at
+ * 100 % with a full green battery.
+ *
+ * While it charges, light fills the charged part from the lightning and nudges its tip ([FILL_MS]), and then that part
+ * breathes ([BREATHE_MS]); at 100 % no more energy comes in and the whole ring only breathes. [since] is when charging
+ * began, so the ring goes on where it was each time the bubbles are drawn again.
  */
-class BatteryRing(context: Context, private val level: Int, private val low: Boolean, private val charging: Boolean, private val unit: Float) : View(context) {
-    private val color = if (low && !charging) Look.RED else Look.GREEN
-    private val under = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = DARK; strokeWidth = 10 * unit }
-    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; color = this@BatteryRing.color; alpha = 72; strokeWidth = 7 * unit
-    }
-    private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; color = this@BatteryRing.color; strokeWidth = 7 * unit; strokeCap = Paint.Cap.ROUND
-    }
+class BatteryRing(
+    context: Context, private val level: Int, private val low: Boolean, private val charging: Boolean, private val unit: Float,
+    private val since: Long = 0L,
+) : View(context) {
+    private val full = charging && level >= 100
+    private val color = if (charging) Look.CHARGE else if (low) Look.RED else Look.GREEN
+    private val under = line(DARK, 7f)
+    private val track = line(color, LINE).apply { alpha = 72 }
+    private val arc = line(color, LINE).apply { strokeCap = Paint.Cap.ROUND }
+    private val light = line(Look.CHARGE_LIGHT, LINE).apply { strokeCap = Paint.Cap.ROUND }
+    private val glow = line(color, 4f)
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val art = BatteryArt(android.graphics.Color.rgb(242, 244, 247), Look.RED)
+    private val art = BatteryArt(android.graphics.Color.rgb(242, 244, 247), if (full) Look.GREEN else Look.RED)
+    private val circle = RectF()
     private var beat: ValueAnimator? = null
+    private val again = Runnable { invalidate() }
+
+    private fun line(c: Int, w: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = c; strokeWidth = w * unit }
 
     /** The red beats softly a few times when it appears. */
     fun pulse() {
@@ -142,32 +160,103 @@ class BatteryRing(context: Context, private val level: Int, private val low: Boo
         }
     }
 
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); beat?.cancel() }
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        beat?.cancel()
+        removeCallbacks(again)
+    }
 
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
-        val r = 46 * unit
-        canvas.drawCircle(cx, cy, r, under)
-        canvas.drawCircle(cx, cy, r, track)
-        // From the top to the left: the right corner has the number of conversations.
-        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -90f, -360f * level / 100f, false, arc)
-        if (!low && !charging) return
-        val chip = RectF(cx - 25 * unit, cy + 31 * unit, cx + 25 * unit, cy + 59 * unit)
-        if (charging) { chip.left = cx - 20 * unit; chip.right = cx + 20 * unit }
-        solid.color = color
+        // The symbol hides this much of the ring at each side of the bottom: the charge begins and ends at its edges.
+        val hidden = if (full || low) 33f else if (charging) 25f else 0f
+        val start = 90f + hidden
+        val whole = 360f - 2 * hidden
+        val charged = whole * level.coerceIn(0, 100) / 100f
+        var sweep = charged
+        if (charging) {
+            val breath: Float
+            var lit = 0f
+            if (full) breath = wave((SystemClock.uptimeMillis() - since) % FULL_BREATH_MS / FULL_BREATH_MS.toFloat())
+            else {
+                val t = (SystemClock.uptimeMillis() - since) % (FILL_MS + BREATHE_MS)
+                // After the fill: the light goes out in the first second while the tip comes back to its place.
+                val after = (t - FILL_MS).toFloat()
+                val push = if (after < 0) ease((after + PUSH_MS) / PUSH_MS) else 1 - ease((after - 100) / 800)
+                val nudge = (charged + 10 * push).coerceAtMost(whole) - charged
+                sweep = charged + nudge
+                lit = charged * ease(t / FILL_MS.toFloat()) + if (after > -PUSH_MS) nudge else 0f
+                light.alpha = (242 * (t / 80f).coerceAtMost(1f) * (1 - ease(after / 1000))).toInt()
+                breath = if (after < 0) push else 1 - wave(after % BREATH_MS / BREATH_MS)
+                next(fast = after < 1000)
+                arc.alpha = if (after < 0) 255 else dim(breath)
+            }
+            if (full) { arc.alpha = dim(breath); next(fast = false) }
+            // Only outside the ring: inside is the bell.
+            glow.alpha = (77 * breath).toInt()
+            canvas.drawArc(around(cx, cy, 50.5f), start, sweep, false, glow)
+            canvas.drawCircle(cx, cy, RADIUS * unit, under)
+            canvas.drawCircle(cx, cy, RADIUS * unit, track)
+            canvas.drawArc(around(cx, cy, RADIUS), start, sweep, false, arc)
+            if (lit > 0 && light.alpha > 0) canvas.drawArc(circle, start, lit, false, light)
+        } else {
+            canvas.drawCircle(cx, cy, RADIUS * unit, under)
+            canvas.drawCircle(cx, cy, RADIUS * unit, track)
+            canvas.drawArc(around(cx, cy, RADIUS), start, sweep, false, arc)
+        }
+        if (low || charging) symbol(canvas, cx, cy)
+    }
+
+    private fun symbol(canvas: Canvas, cx: Float, cy: Float) {
+        val lightning = charging && !full
+        val half = (if (lightning) 20 else 25) * unit
+        val chip = RectF(cx - half, cy + 32 * unit, cx + half, cy + 60 * unit)
+        solid.color = if (full) Look.GREEN else color
         canvas.drawRoundRect(chip, 14 * unit, 14 * unit, solid)
         chip.inset(2 * unit, 2 * unit)
         solid.color = DARK
         canvas.drawRoundRect(chip, 12 * unit, 12 * unit, solid)
-        if (charging) {
+        if (lightning) {
             solid.color = color
-            canvas.drawPath(bolt(cx - 9 * unit, cy + 36 * unit, 18 * unit), solid)
-        } else art.draw(canvas, cx - 14 * unit, cy + 38 * unit, 28 * unit, level)
+            canvas.drawPath(bolt(cx - 9 * unit, cy + 37 * unit, 18 * unit), solid)
+        } else art.draw(canvas, cx - 14 * unit, cy + 39 * unit, 28 * unit, level)
+    }
+
+    private fun around(cx: Float, cy: Float, radius: Float) =
+        circle.apply { set(cx - radius * unit, cy - radius * unit, cx + radius * unit, cy + radius * unit) }
+
+    /**
+     * The next picture. Breathing is slow and the bubbles' window is drawn without the graphics chip, so 20 pictures
+     * a second are enough for it. It goes from drawing to drawing: hidden, nothing is drawn and it stops by itself.
+     */
+    private fun next(fast: Boolean) {
+        removeCallbacks(again)
+        if (fast) postOnAnimation(again) else postDelayed(again, 50)
+    }
+
+    private fun dim(breath: Float) = (255 * (0.45f + 0.55f * breath)).toInt()
+
+    /** 0 at both ends and 1 in the middle, softly. */
+    private fun wave(k: Float) = (1 - cos(2 * PI * k).toFloat()) / 2
+
+    private fun ease(k: Float): Float {
+        val x = k.coerceIn(0f, 1f)
+        return if (x < 0.5f) 2 * x * x else 1 - 2 * (1 - x) * (1 - x)
     }
 
     companion object {
         const val BOX = 124
+        private const val RADIUS = 45f
+        private const val LINE = 4.2f
+        /** The pastor chose these times: a quick fill, and 5 seconds until the next one. */
+        private const val FILL_MS = 600L
+        private const val BREATHE_MS = 5_000L
+        /** Two breaths between fills. */
+        private const val BREATH_MS = 2_500f
+        private const val FULL_BREATH_MS = 5_000L
+        /** The end of the fill, when the light pushes the tip. */
+        private const val PUSH_MS = 180f
         private val DARK = android.graphics.Color.rgb(20, 23, 28)
     }
 }

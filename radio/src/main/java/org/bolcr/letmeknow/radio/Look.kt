@@ -57,6 +57,9 @@ class Look(context: Context) {
         val BLUE = Color.rgb(56, 198, 244)
         val ON_BLUE = Color.rgb(4, 32, 43)
         val GREEN = Color.rgb(43, 191, 106)
+        /** The phone charging: its own blue, not the voice's. */
+        val CHARGE = Color.rgb(76, 141, 255)
+        val CHARGE_LIGHT = Color.rgb(196, 217, 255)
         val ON_GREEN = Color.rgb(4, 33, 15)
         val RED = Color.rgb(240, 89, 74)
         val ON_RED = Color.rgb(36, 3, 0)
